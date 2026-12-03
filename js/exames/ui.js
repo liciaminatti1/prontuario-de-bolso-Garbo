@@ -20,6 +20,30 @@ const EX_PACOTES = [
   ["Dengue (grupos B/C)", ["hemoglobina", "hematocrito", "plaquetas", "leucocitos", "albumina", "tgo", "tgp", "dengue-ns1", "dengue-igm"]]
 ];
 
+/* Perfis de exames por sistema: [nome, [[id, rótulo curto], ...]]. Itens que compartilham o mesmo pedido saem uma vez só. */
+const EX_PERFIS = [
+  ["Hemograma e anemia", [["hemoglobina", "Hemograma completo"], ["reticulocitos", "Reticulócitos"], ["ferritina", "Ferritina"], ["ferro-serico", "Ferro sérico"], ["saturacao-transferrina", "Saturação de transferrina"], ["vitamina-b12", "Vitamina B12"], ["acido-folico", "Ácido fólico"]]],
+  ["Perfil lipídico", [["colesterol-total", "Colesterol total e frações + triglicérides"], ["nao-hdl", "Não-HDL"]]],
+  ["Perfil hepático", [["tgo", "TGO (AST)"], ["tgp", "TGP (ALT)"], ["ggt", "GGT"], ["fosfatase-alcalina", "Fosfatase alcalina"], ["bilirrubina-total", "Bilirrubinas totais e frações"], ["albumina", "Albumina"], ["proteinas-totais", "Proteínas totais e frações"], ["tp-inr", "TP/INR"]]],
+  ["Perfil renal", [["creatinina", "Creatinina (TFG)"], ["ureia", "Ureia"], ["acido-urico", "Ácido úrico"], ["sodio", "Sódio"], ["potassio", "Potássio"], ["albuminuria", "Albuminúria (RAC)"], ["leucocitos-urina", "Urina tipo 1 (EAS)"]]],
+  ["Eletrólitos", [["sodio", "Sódio"], ["potassio", "Potássio"], ["cloro", "Cloro"], ["calcio-total", "Cálcio total"], ["calcio-ionico", "Cálcio iônico"], ["magnesio", "Magnésio"], ["fosforo", "Fósforo"]]],
+  ["Perfil glicêmico", [["glicemia-jejum", "Glicemia de jejum"], ["hba1c", "Hemoglobina glicada"], ["albuminuria", "Albuminúria (RAC)"], ["creatinina", "Creatinina"]]],
+  ["Perfil tireoidiano", [["tsh", "TSH"], ["t4-livre", "T4 livre"], ["usg-tireoide", "USG de tireoide"]]],
+  ["Perfil pancreático", [["amilase", "Amilase"], ["lipase", "Lipase"]]],
+  ["Perfil cardíaco", [["troponina", "Troponina"], ["ck", "CK"], ["ck-mb", "CK-MB"], ["bnp", "BNP"], ["nt-probnp", "NT-proBNP"], ["ecg", "Eletrocardiograma"]]],
+  ["Coagulograma", [["tp-inr", "TP/INR"], ["ttpa", "TTPa"], ["fibrinogenio", "Fibrinogênio"], ["hemoglobina", "Hemograma (plaquetas)"], ["d-dimero", "D-dímero"]]],
+  ["Inflamação e infecção", [["hemoglobina", "Hemograma completo"], ["pcr", "PCR"], ["vhs", "VHS"], ["procalcitonina", "Procalcitonina"], ["lactato", "Lactato"]]],
+  ["Gasometria", [["ph", "Gasometria arterial"], ["lactato", "Lactato"]]],
+  ["Urina", [["leucocitos-urina", "Urina tipo 1 (EAS)"], ["urocultura", "Urocultura com antibiograma"], ["albuminuria", "Albuminúria (RAC)"]]],
+  ["Osteometabólico", [["calcio-total", "Cálcio"], ["fosforo", "Fósforo"], ["pth", "PTH"], ["vitamina-d", "25-OH-vitamina D"], ["fosfatase-alcalina", "Fosfatase alcalina"], ["densitometria", "Densitometria"]]],
+  ["Vitaminas e oligoelementos", [["vitamina-a", "Vitamina A"], ["vitamina-b1", "B1"], ["vitamina-b2", "B2"], ["vitamina-b6", "B6"], ["vitamina-b12", "B12"], ["acido-folico", "Ácido fólico (B9)"], ["vitamina-c", "Vitamina C"], ["vitamina-d", "Vitamina D"], ["vitamina-e", "Vitamina E"], ["vitamina-k", "Vitamina K"], ["zinco", "Zinco"], ["cobre", "Cobre"], ["selenio", "Selênio"]]],
+  ["Sorologias (IST e hepatites)", [["hiv", "HIV"], ["vdrl", "VDRL"], ["treponemico", "Teste treponêmico"], ["hbsag", "HBsAg"], ["anti-hbs", "Anti-HBs"], ["anti-hcv", "Anti-HCV"]]],
+  ["Hormônios e outros", [["beta-hcg", "Beta-hCG"], ["cortisol", "Cortisol"], ["psa", "PSA"]]],
+  ["Pré-operatório", [["hemoglobina", "Hemograma completo"], ["tp-inr", "TP/INR"], ["ttpa", "TTPa"], ["glicemia-jejum", "Glicemia"], ["creatinina", "Creatinina"], ["potassio", "Potássio"], ["ecg", "ECG"], ["rx-torax", "RX de tórax"]]]
+];
+const exExiste = id => !!((typeof EXAMES_LAB !== "undefined" && EXAMES_LAB.find(e => e.id === id)) || (typeof EXAMES_IMAGEM !== "undefined" && EXAMES_IMAGEM.find(e => e.id === id)));
+const exPerfisValidos = () => EX_PERFIS.map(([n, it], i) => [n, it.filter(([id]) => exExiste(id)), i]).filter(p => p[1].length);
+
 let EX_ESTADO = (() => {
   const base = { aba: "interpretar", idade: "", idadeUnidade: "anos", sexo: "", gestante: "", texto: "", manual: {}, busca: "", cat: "", buscaImg: "", catImg: "", sel: [], hd: "", cid: "", clinica: "", status: "" };
   try { return { ...base, ...JSON.parse(sessionStorage.getItem("ex-estado") || "{}"), status: "" }; } catch (e) { return base; }
@@ -365,9 +389,17 @@ function exAbaSolicitar() {
   const pac = EX_PACOTES.map(([n, ids], i) => [n, ids.filter(id => exAcharLab(id) || exAcharImg(id)), i]).filter(p => p[1].length);
   const opts = [...EXAMES_LAB, ...EXAMES_IMAGEM].map(x => `<option value="${esc(x.nome)}">`).join("");
   return `<section class="vz-card"><h3>Exames selecionados</h3>
-      ${e.sel.length ? `<ol class="ex-sel-lista">${e.sel.map(item).join("")}</ol>` : `<p class="empty">Nenhum exame selecionado. Use “+ Solicitação” nas abas Laboratoriais e Imagem, adicione abaixo ou escolha um pacote.</p>`}
+      ${e.sel.length ? `<ol class="ex-sel-lista">${e.sel.map(item).join("")}</ol>` : `<p class="empty">Nenhum exame selecionado. Use “+ Solicitação” nas abas Laboratoriais e Imagem, adicione abaixo use os perfis abaixo ou um pacote.</p>`}
       <div class="ex-manual"><label class="campo"><span>Adicionar exame</span><input id="ex-s-nome" list="ex-lista-todos" placeholder="Ex.: Hemograma, TC de crânio"><datalist id="ex-lista-todos">${opts}</datalist></label><button class="seg" id="ex-s-add" type="button">Adicionar</button>${e.sel.length ? `<button class="seg" id="ex-s-limpar" type="button">Limpar lista</button>` : ""}</div>
-      ${pac.length ? `<p class="note">Pacotes (revise e retire o que não se aplica):</p><div class="hp-chips">${pac.map(([n, ids, i]) => `<button class="cchip" type="button" data-expac="${i}">${esc(n)} (${ids.length})</button>`).join("")}</div>` : ""}
+      ${pac.length ? `<p class="note">Pacotes por situação clínica (revise e retire o que não se aplica):</p><div class="hp-chips">${pac.map(([n, ids, i]) => `<button class="cchip" type="button" data-expac="${i}">${esc(n)} (${ids.length})</button>`).join("")}</div>` : ""}
+    </section>
+    <section class="vz-card ex-perfis"><h3>Perfis de exames</h3>
+      <p class="note">Toque em <b>+ Perfil</b> para incluir todos, ou em cada exame para incluir/retirar só ele.</p>
+      <div class="ex-perfis-grid">${exPerfisValidos().map(([n, it, i]) => {
+        const todos = it.every(([id]) => e.sel.includes(id));
+        return `<div class="ex-perfil"><div class="ex-perfil-h"><b>${esc(n)}</b><button type="button" class="seg ex-sel ${todos ? "on" : ""}" data-experfil="${i}">${todos ? "✓ Incluído" : "+ Perfil"}</button></div>
+          <div class="hp-chips">${it.map(([id, r]) => `<button type="button" class="cchip ${e.sel.includes(id) ? "on" : ""}" data-exitem="${esc(id)}" aria-pressed="${e.sel.includes(id)}">${esc(r)}</button>`).join("")}</div></div>`;
+      }).join("")}</div>
     </section>
     <section class="vz-card"><h3>Dados do pedido</h3>
       <div class="form-doc">
@@ -384,6 +416,17 @@ function exLigarSolicitar() {
   const atualizar = () => { const d = document.getElementById("ex-s-texto"); d.innerHTML = blocoCopiavel(exTextoSolicitacao(), "Solicitação"); ligarCopias(d); };
   [["ex-s-hd", "hd"], ["ex-s-cid", "cid"], ["ex-s-clin", "clinica"]].forEach(([id, k]) => document.getElementById(id).addEventListener("input", ev => { EX_ESTADO[k] = ev.target.value; exSalvar(); atualizar(); }));
   $app.querySelectorAll("[data-exsel-rm]").forEach(b => b.onclick = () => { EX_ESTADO.sel = EX_ESTADO.sel.filter(i => i !== b.dataset.exselRm); exSalvar(); telaExames(); });
+  $app.querySelectorAll("[data-experfil]").forEach(b => b.onclick = () => {
+    const it = exPerfisValidos().find(p => p[2] === +b.dataset.experfil)[1].map(([id]) => id);
+    const todos = it.every(id => EX_ESTADO.sel.includes(id));
+    if (todos) EX_ESTADO.sel = EX_ESTADO.sel.filter(id => !it.includes(id)); else it.forEach(id => { if (!EX_ESTADO.sel.includes(id)) EX_ESTADO.sel.push(id); });
+    exSalvar(); const y = window.scrollY; telaExames(); window.scrollTo(0, y);
+  });
+  $app.querySelectorAll("[data-exitem]").forEach(b => b.onclick = () => {
+    const id = b.dataset.exitem, k = EX_ESTADO.sel.indexOf(id);
+    if (k >= 0) EX_ESTADO.sel.splice(k, 1); else EX_ESTADO.sel.push(id);
+    exSalvar(); const y = window.scrollY; telaExames(); window.scrollTo(0, y);
+  });
   $app.querySelectorAll("[data-expac]").forEach(b => b.onclick = () => { EX_PACOTES[+b.dataset.expac][1].forEach(id => { if ((exAcharLab(id) || exAcharImg(id)) && !EX_ESTADO.sel.includes(id)) EX_ESTADO.sel.push(id); }); exSalvar(); telaExames(); });
   const add = () => {
     const n = exNorm(document.getElementById("ex-s-nome").value.trim()); if (!n) return;

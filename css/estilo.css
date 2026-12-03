@@ -716,3 +716,9 @@ kbd{font-family:var(--f-mono);font-size:.8rem;border:1px solid var(--line);borde
 /* Modo escuro: ícones dos cartões com traço escuro sobre os tons claros da marca. */
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .mod-ic{color:#1c1f1a}}
 :root[data-theme="dark"] .mod-ic{color:#1c1f1a}
+/* Perfis de exames */
+.ex-perfis-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px}
+.ex-perfil{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--surface-2);min-width:0}
+.ex-perfil-h{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.ex-perfil-h b{color:var(--brand)}
+.ex-perfil .cchip{font-size:.8rem;padding:3px 10px}

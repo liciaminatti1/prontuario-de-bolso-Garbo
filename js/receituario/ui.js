@@ -153,7 +153,7 @@ function rxSecaoExames() {
   return `<section class="vz-card"><h3>Exames solicitados</h3>
     ${e.aviso ? `<p class="rx-aviso-fill">${esc(e.aviso)}</p>` : ""}
     <div class="ex-manual"><label class="campo"><span>Adicionar exame</span><input id="rx-exame" list="rx-lista-ex" placeholder="Ex.: Hemograma completo" autocomplete="off"><datalist id="rx-lista-ex">${cat.map(x => `<option value="${esc(x.nome)}">`).join("")}</datalist></label>
-      <button class="seg" id="rx-add-exame" type="button">Adicionar</button>${temSel ? `<button class="seg" id="rx-importar-ex" type="button">Trazer da aba Exames (${EX_ESTADO.sel.length})</button>` : ""}</div>
+      <button class="seg" id="rx-add-exame" type="button">Adicionar</button>${typeof EX_PERFIS !== "undefined" ? `<label class="campo"><span>Adicionar perfil</span><select id="rx-perfil"><option value="">Escolha…</option>${exPerfisValidos().map(([n, , i]) => `<option value="${i}">${esc(n)}</option>`).join("")}</select></label>` : ""}${temSel ? `<button class="seg" id="rx-importar-ex" type="button">Trazer da aba Exames (${EX_ESTADO.sel.length})</button>` : ""}</div>
     <ol class="ex-sel-lista" id="rx-itens">${e.itens.map((it, i) => `<li class="rx-ex-li"><input class="rx-ex-input" data-exi="${i}" value="${esc(it.nome)}" aria-label="Exame ${i + 1}"><button type="button" class="ex-x" data-rxdel="${i}" aria-label="Remover">×</button></li>`).join("")}</ol>
     ${e.itens.length ? "" : `<p class="empty">Nenhum exame. Adicione acima ou monte na aba Exames → Solicitação.</p>`}
     <div class="form-doc">
@@ -235,6 +235,17 @@ function rxLigar() {
   on("rx-desfazer", () => { try { e.itens = JSON.parse(e.desfazer); } catch (err) {} e.desfazer = null; e.aviso = ""; rxDesenhar(); });
   on("rx-add-exame", () => { const el = document.getElementById("rx-exame"); const v = el.value.trim(); if (!v) return; const x = typeof EXAMES_LAB !== "undefined" && [...EXAMES_LAB, ...EXAMES_IMAGEM].find(z => z.nome === v); e.itens.push(rxNovoItem({ nome: x ? (typeof exSemLacunas === "function" ? exSemLacunas(x.pedido) : x.pedido) : v })); rxDesenhar(); });
   const ie = document.getElementById("rx-exame"); if (ie) ie.addEventListener("keydown", ev => { if (ev.key === "Enter") { ev.preventDefault(); document.getElementById("rx-add-exame").click(); } });
+  const sp = document.getElementById("rx-perfil");
+  if (sp) sp.onchange = () => {
+    const pf = exPerfisValidos().find(p => p[2] === +sp.value); if (!pf) return;
+    const atuais = new Set(e.itens.map(i => i.nome));
+    for (const [id] of pf[1]) {
+      const x = EXAMES_LAB.find(z => z.id === id) || EXAMES_IMAGEM.find(z => z.id === id);
+      const nome = typeof exSemLacunas === "function" ? exSemLacunas(x.pedido) : x.pedido;
+      if (!atuais.has(nome) && ![...atuais].some(a => a.toLowerCase().includes(nome.toLowerCase()))) { e.itens.push(rxNovoItem({ nome })); atuais.add(nome); }
+    }
+    e.aviso = `Perfil incluído: ${pf[0]}.`; rxDesenhar();
+  };
   on("rx-importar-ex", () => { rxImportarExames(false); rxDesenhar(); });
   /* Busca de medicamento → modelos */
   const im = document.getElementById("rx-med");
