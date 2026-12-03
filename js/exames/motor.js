@@ -304,6 +304,9 @@ function exPadroes(resultados, ctx = {}) {
   /* Ferro / vitaminas */
   if (baixo("ferritina") && !baixo("hemoglobina")) add("moderado", "Ferropenia sem anemia", "Ferritina baixa: estoques depletados — investigar perda e repor.", ["anemia-ferropriva"]);
   if (baixo("vitamina-b12") && !baixo("hemoglobina")) add("moderado", "Vitamina B12 baixa", "Pode causar neuropatia mesmo sem anemia.", ["anemia-megaloblastica"]);
+  if (alto("acido-metilmalonico") || (alto("homocisteina") && !baixo("acido-folico"))) add("moderado", "Deficiência funcional de B12 provável", `${alto("acido-metilmalonico") ? "Ácido metilmalônico alto" : "Homocisteína alta"}: sugere deficiência de vitamina B12 mesmo com B12 sérica limítrofe (descartar insuficiência renal).`, ["anemia-megaloblastica", "neuropatia-periferica"]);
+  if (baixo("vitamina-b1")) add("alto", "Tiamina baixa", "Deficiência de B1: risco de Wernicke e beribéri — repor tiamina (parenteral se sintomas neurológicos) antes de glicose.", ["uso-alcool", "abstinencia-alcoolica-grave", "desnutricao"]);
+  if (baixo("vitamina-a") || baixo("vitamina-e") || baixo("vitamina-k") || baixo("zinco") || baixo("cobre")) add("moderado", "Deficiência de micronutrientes", "Vitaminas lipossolúveis e/ou oligoelementos baixos: pensar em má absorção (celíaca, colestase, pancreatite crônica, bariátrica) ou desnutrição.", ["desnutricao", "cirurgia-bariatrica", "doenca-celiaca"]);
   if (baixo("vitamina-d")) add("moderado", "Vitamina D baixa", "Repor conforme nível e risco (osteoporose, quedas).", ["osteoporose"]);
   /* Líquor */
   if (alto("celulas-liquor")) add("critico", "Pleocitose no líquor", `${baixo("glicose-liquor") ? "Glicose baixa + " : ""}${alto("proteina-liquor") ? "proteína alta: " : ""}padrão bacteriano se neutrófilos predominam, glicose baixa e proteína alta; viral se linfócitos e glicose normal.`, ["meningite"]);

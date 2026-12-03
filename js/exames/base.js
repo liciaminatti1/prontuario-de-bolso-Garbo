@@ -2,7 +2,7 @@
 const EXAMES_LAB = [];
 const EXAMES_IMAGEM = [];
 const EX_CATEGORIAS_LAB = {
-  hemograma: "Hemograma", coagulacao: "Coagulação", ferro: "Ferro e vitaminas", inflamatorio: "Inflamação e infecção",
+  hemograma: "Hemograma", coagulacao: "Coagulação", ferro: "Ferro", vitaminas: "Vitaminas e oligoelementos", inflamatorio: "Inflamação e infecção",
   gasometria: "Gasometria e lactato", urina: "Urina", liquor: "Líquor", eletrolitos: "Eletrólitos", renal: "Função renal",
   hepatico: "Fígado, pâncreas e bilirrubinas", glicemia: "Glicemia e diabetes", lipidios: "Lípides", cardiaco: "Marcadores cardíacos",
   endocrino: "Hormônios", sorologia: "Sorologias e testes rápidos", outros: "Outros"

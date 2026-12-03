@@ -65,6 +65,18 @@ HBsAg: não reagente`, {});
   const d = m.exDeValores({ potassio: "2,9", tsh: "12" }, {});
   ok(d.length === 2 && d.find(r => r.e.id === "potassio").status === "baixo", "valores digitados");
 
+  /* 6b. Vitaminas */
+  const vit = ler(`Vitamina B12: 245 pg/mL (200 a 900)
+Vitamina B1 (tiamina): 40 nmol/L (70 a 180)
+Vitamina A (retinol): 0,15 mg/L
+Ácido metilmalônico: 0,9 µmol/L
+Vitamina D 25-hidroxi: 14 ng/mL
+Zinco: 50 µg/dL`, { idadeAnos: 45 });
+  ok(vit["vitamina-b12"] && vit["vitamina-b12"].valor === 245 && vit["vitamina-b1"] && vit["vitamina-b1"].status === "baixo", "B12 e B1 lidas separadas", JSON.stringify(Object.keys(vit)));
+  ok(vit["vitamina-a"] && vit["vitamina-a"].status === "baixo" && vit["zinco"] && vit["zinco"].status === "baixo", "vitamina A e zinco baixos");
+  const pv = m.exPadroes(Object.values(vit), {}).map(p => p.titulo);
+  ok(pv.includes("Deficiência funcional de B12 provável") && pv.includes("Tiamina baixa"), "padrões de vitaminas", pv.join(" | "));
+
   /* 7. Laudos de imagem (se o catálogo de imagem existir) */
   if (EXAMES_IMAGEM.length) {
     const r = m.exAchadosImagem(`TOMOGRAFIA COMPUTADORIZADA DE CRÂNIO SEM CONTRASTE. Achados: hematoma subdural agudo frontoparietal esquerdo. Desvio da linha média de 6 mm. Não há sinais de fratura. Sem hemorragia subaracnoidea.`);

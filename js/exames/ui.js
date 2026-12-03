@@ -14,6 +14,9 @@ const EX_PACOTES = [
   ["Sepse / infecção grave", ["hemoglobina", "leucocitos", "plaquetas", "pcr", "lactato", "creatinina", "ureia", "bilirrubina-total", "tp-inr", "ph", "bicarbonato", "leucocitos-urina", "urocultura", "rx-torax"]],
   ["Dor torácica (PS)", ["ecg", "troponina", "hemoglobina", "creatinina", "potassio", "d-dimero", "rx-torax"]],
   ["Dor abdominal (PS)", ["hemoglobina", "leucocitos", "pcr", "lipase", "tgo", "tgp", "bilirrubina-total", "fosfatase-alcalina", "creatinina", "leucocitos-urina", "beta-hcg-qualitativo", "usg-abdome-total"]],
+  ["Vitaminas (painel completo)", ["vitamina-a", "vitamina-b1", "vitamina-b2", "vitamina-b6", "vitamina-b12", "acido-folico", "vitamina-c", "vitamina-d", "vitamina-e", "vitamina-k", "zinco"]],
+  ["Anemia / deficiência de B12 e folato", ["hemoglobina", "vcm", "reticulocitos", "ferritina", "vitamina-b12", "acido-folico", "homocisteina", "acido-metilmalonico"]],
+  ["Pós-bariátrica (micronutrientes)", ["hemoglobina", "ferritina", "vitamina-b12", "acido-folico", "vitamina-b1", "vitamina-d", "vitamina-a", "vitamina-e", "zinco", "cobre", "calcio-total", "pth", "albumina"]],
   ["Dengue (grupos B/C)", ["hemoglobina", "hematocrito", "plaquetas", "leucocitos", "albumina", "tgo", "tgp", "dengue-ns1", "dengue-igm"]]
 ];
 

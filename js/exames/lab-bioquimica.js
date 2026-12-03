@@ -760,7 +760,7 @@ EXAMES_LAB.push(
     id: "vitamina-d",
     nome: "25-hidroxivitamina D",
     sinonimos: ["vitamina d", "25-hidroxivitamina d", "25 hidroxivitamina d", "25(oh)d", "25-oh vitamina d", "25 oh vitamina d", "25-oh-d", "calcidiol", "vitamina d total", "vitamina d 25 hidroxi"],
-    categoria: "endocrino",
+    categoria: "vitaminas",
     tipo: "quantitativo",
     unidade: "ng/mL",
     conversoes: [{ unidade: "nmol/L", fator: 0.4 }],

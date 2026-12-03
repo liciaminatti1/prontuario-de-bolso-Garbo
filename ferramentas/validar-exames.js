@@ -8,7 +8,7 @@ const base = require(path.join(raiz, "js/exames/base.js"));
 Object.assign(global, base);
 let erros = 0;
 const erro = t => { console.log("✗ " + t); erros++; };
-for (const a of ["lab-hemato.js", "lab-bioquimica.js", "imagem.js"]) {
+for (const a of ["lab-hemato.js", "lab-bioquimica.js", "lab-vitaminas.js", "imagem.js"]) {
   try { require(path.join(raiz, "js/exames", a)); } catch (e) { erro(`js/exames/${a}: ${e.message}`); }
 }
 const ids = new Set(fs.readdirSync(path.join(raiz, "fichas"), { withFileTypes: true }).filter(d => d.isDirectory())
