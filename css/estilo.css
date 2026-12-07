@@ -722,3 +722,7 @@ kbd{font-family:var(--f-mono);font-size:.8rem;border:1px solid var(--line);borde
 .ex-perfil-h{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
 .ex-perfil-h b{color:var(--brand)}
 .ex-perfil .cchip{font-size:.8rem;padding:3px 10px}
+/* Receitas salvas no paciente */
+.rx-hist li{align-items:center}
+.rx-hist-bts{display:flex;align-items:center;gap:6px;flex-shrink:0}
+.rx-salvar{border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:10px;background:var(--surface-2)}

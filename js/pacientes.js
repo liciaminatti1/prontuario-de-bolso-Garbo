@@ -49,8 +49,8 @@ const novoId = () => Date.now().toString(36) + Math.random().toString(36).slice(
 const hojeIso = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
 function novoPaciente(nome) {
   return { id: novoId(), criado: Date.now(), atualizado: Date.now(),
-    dados: { nome, nascimento: "", sexo: "", altura: "", documento: "", telefone: "", gestante: false, dum: "", obs: "" },
-    patologias: [], medicacoes: [], alergias: { classes: [], outras: "" }, exames: [], consultas: [] };
+    dados: { nome, nascimento: "", sexo: "", altura: "", documento: "", telefone: "", endereco: "", cidade: "", uf: "", gestante: false, dum: "", obs: "" },
+    patologias: [], medicacoes: [], alergias: { classes: [], outras: "" }, exames: [], consultas: [], receitas: [] };
 }
 const pacPorId = id => DB && DB.pacientes.find(p => p.id === id);
 function idadePac(p) {
@@ -325,6 +325,7 @@ function telaBloqueio() {
         await salvarDB();
       }
       ultimaAtividade = Date.now();
+      if (window.RX_PENDENTE_SALVAR) { ir("receituario"); return; }
       rota();
     } catch (err) { alertaPac(existe ? "Senha incorreta." : "Não foi possível criar o cofre neste navegador."); }
   };
@@ -415,6 +416,7 @@ function telaPaciente(id) {
   if (!desbloqueado()) return telaBloqueio();
   const p = pacPorId(id);
   if (!p) { ir("pacientes"); return; }
+  p.receitas = p.receitas || [];
   const d = p.dados, ind = indicacoes(p);
   const rf = funcaoRenalPac(p);
   const fichasRel = [...new Set(p.patologias.map(x => x.fichaId).filter(Boolean))].map(fichaPorId).filter(Boolean);
@@ -468,6 +470,15 @@ function telaPaciente(id) {
         </section>
 
         <section class="painel">
+          <h3>Receitas e pedidos emitidos</h3>
+          ${p.receitas.length ? `<ul class="reg rx-hist">${[...p.receitas].sort(ordData).map(r => `<li><span><b>${dataBR(r.data)}</b> <small>${esc(typeof RX_TIPOS !== "undefined" && RX_TIPOS[r.tipo] ? RX_TIPOS[r.tipo].curto : "Receita")}</small><small>${esc(r.itens.map(i => i.nome).join(" · "))}</small>${(r.renovacoes || []).length ? `<small>renovada em ${r.renovacoes.map(dataBR).join(", ")}</small>` : ""}</span>
+            <span class="rx-hist-bts"><button class="seg ativo-btn" data-renovar="${r.id}" type="button">Renovar</button><button class="link-btn" data-rx-editar="${r.id}" type="button">Editar</button><button class="rm" data-rm="receitas:${r.id}" aria-label="Remover">×</button></span></li>`).join("")}</ul>`
+            : `<p class="note">Nenhuma receita salva. No Receituário, use “Salvar no paciente”.</p>`}
+          <p class="note"><b>Renovar</b> gera o PDF da mesma receita com a data de hoje. <b>Editar</b> abre no receituário para ajustar antes.</p>
+          ${medsAtivas(p).length ? `<button class="seg" id="rx-das-meds" type="button">Gerar receita das medicações em uso</button>` : ""}
+        </section>
+
+        <section class="painel">
           <h3>Alergias</h3>
           <div class="pac-alergias">${ALERGIAS.map(([k, n]) => `<label class="tog"><input type="checkbox" data-alergia-pac="${k}" ${p.alergias.classes.includes(k) ? "checked" : ""}><span>${n}</span></label>`).join("")}</div>
           <label class="campo"><span>Outras alergias / reações</span><input id="alergias-outras" value="${esc(p.alergias.outras)}" placeholder="Ex.: látex, contraste iodado"></label>
@@ -482,8 +493,11 @@ function telaPaciente(id) {
             <label class="campo"><span>Nascimento</span><input type="date" data-d="nascimento" value="${esc(d.nascimento)}"></label>
             <label class="campo"><span>Sexo</span><select data-d="sexo"><option value="">—</option><option value="F" ${d.sexo === "F" ? "selected" : ""}>Feminino</option><option value="M" ${d.sexo === "M" ? "selected" : ""}>Masculino</option></select></label>
             <label class="campo"><span>Altura (cm)</span><input data-d="altura" inputmode="decimal" value="${esc(d.altura)}"></label>
-            <label class="campo"><span>CNS / CPF (opcional)</span><input data-d="documento" value="${esc(d.documento)}"></label>
+            <label class="campo"><span>RG / CPF / CNS (opcional)</span><input data-d="documento" value="${esc(d.documento)}"></label>
             <label class="campo"><span>Telefone (opcional)</span><input data-d="telefone" value="${esc(d.telefone)}"></label>
+            <label class="campo largo"><span>Endereço (receita de controle especial)</span><input data-d="endereco" value="${esc(d.endereco || "")}"></label>
+            <label class="campo"><span>Cidade</span><input data-d="cidade" value="${esc(d.cidade || "")}"></label>
+            <label class="campo"><span>UF</span><input data-d="uf" maxlength="2" value="${esc(d.uf || "")}"></label>
             <label class="chk"><input type="checkbox" data-d="gestante" ${d.gestante ? "checked" : ""}> Gestante</label>
             ${d.gestante ? `<label class="campo"><span>DUM</span><input type="date" data-d="dum" value="${esc(d.dum)}"></label>` : ""}
             <label class="campo largo"><span>Observações</span><textarea data-d="obs" rows="2">${esc(d.obs)}</textarea></label>
@@ -568,6 +582,9 @@ function telaPaciente(id) {
     const m = p.medicacoes.find(x => x.id === b.dataset.toggle);
     m.ativo = m.ativo === false; tocar(true);
   });
+  $app.querySelectorAll("[data-renovar]").forEach(b => b.onclick = () => rxRenovar(id, b.dataset.renovar, true));
+  $app.querySelectorAll("[data-rx-editar]").forEach(b => b.onclick = () => rxRenovar(id, b.dataset.rxEditar, false));
+  const rdm = document.getElementById("rx-das-meds"); if (rdm) rdm.onclick = () => rxReceitaDasMedicacoes(id);
   const ex = document.getElementById("excluir-pac");
   ex.onclick = async () => {
     if (!ex.dataset.confirma) { ex.dataset.confirma = "1"; ex.textContent = `Toque de novo para excluir ${d.nome} definitivamente`; return; }

@@ -62,6 +62,7 @@ function rxPreencher(texto, origem, substituir) {
 
 function telaReceituario(contexto = {}) {
   const e = RX_ESTADO;
+  if (window.RX_PENDENTE_SALVAR && typeof desbloqueado === "function" && desbloqueado()) { rxDesenhar(); rxPainelSalvar(); document.getElementById("rx-salvar-painel").scrollIntoView({ block: "center" }); return; }
   if (contexto.tipo === "exames") { e.tipo = "exames"; rxImportarExames(true); }
   else if (contexto.texto) rxPreencher(contexto.texto, contexto.origem || "modelo escolhido", !e.itens.some(i => i.nome.trim()));
   else if (contexto.ficha && typeof FICHAS !== "undefined") {
@@ -72,6 +73,83 @@ function telaReceituario(contexto = {}) {
     if (c && c.em !== e.copiaUsada) { e.copiaUsada = c.em; rxPreencher(c.texto, `prescrição copiada${c.origem ? ` (${c.origem})` : ""}`, true); }
   }
   rxDesenhar();
+}
+
+/* ---------- salvar no paciente e renovar ---------- */
+function rxPainelSalvar() {
+  const $p = document.getElementById("rx-salvar-painel"); if (!$p) return;
+  if (typeof desbloqueado !== "function") return;
+  const e = RX_ESTADO;
+  if (!e.itens.some(i => String(i.nome || "").trim())) { rxStatus("Inclua ao menos um item antes de salvar."); return; }
+  if (!desbloqueado()) {
+    window.RX_PENDENTE_SALVAR = true;
+    $p.innerHTML = `<p class="rx-aviso-fill">A aba Pacientes é protegida por senha. <a href="#pacientes">Desbloquear agora</a>: depois de digitar a senha você volta para cá, com a receita preenchida, para escolher o paciente.</p>`;
+    return;
+  }
+  const lista = [...DB.pacientes].sort((a, b) => a.dados.nome.localeCompare(b.dados.nome, "pt-BR"));
+  const n = rxNorm(String(e.paciente || "").trim());
+  const igual = (e.pacienteId && pacPorId(e.pacienteId)) || lista.find(p => rxNorm(p.dados.nome) === n);
+  $p.innerHTML = `<div class="rx-salvar">
+    <label class="campo largo"><span>Salvar ${e.tipo === "exames" ? "esta solicitação" : "esta receita"} em</span><select id="rx-sp-pac">
+      ${String(e.paciente || "").trim() ? `<option value="novo" ${igual ? "" : "selected"}>+ Novo paciente: ${esc(e.paciente.trim())}</option>` : ""}
+      ${lista.map(p => `<option value="${p.id}" ${igual === p ? "selected" : ""}>${esc(p.dados.nome)}</option>`).join("")}</select></label>
+    ${e.tipo !== "exames" ? `<label class="chk"><input type="checkbox" id="rx-sp-meds" checked> Atualizar “Medicações em uso” do paciente com estes itens</label>` : ""}
+    <div class="vz-acoes-linha"><button class="vz-btn-grande" id="rx-sp-ok" type="button">Salvar</button><button class="seg" id="rx-sp-cancelar" type="button">Cancelar</button></div></div>`;
+  document.getElementById("rx-sp-cancelar").onclick = () => { window.RX_PENDENTE_SALVAR = false; $p.innerHTML = ""; };
+  document.getElementById("rx-sp-ok").onclick = async () => {
+    const sel = document.getElementById("rx-sp-pac").value; if (!sel) return;
+    const meds = document.getElementById("rx-sp-meds");
+    const p = await rxGravarNoPaciente(sel, meds ? meds.checked : false);
+    window.RX_PENDENTE_SALVAR = false;
+    $p.innerHTML = `<p class="rx-aviso-fill">Salva em <b>${esc(p.dados.nome)}</b>. Para renovar depois: Pacientes → ${esc(p.dados.nome)} → Receitas emitidas → <b>Renovar</b>. <a href="#pac-${p.id}">Abrir paciente →</a></p>`;
+  };
+}
+async function rxGravarNoPaciente(sel, atualizarMeds) {
+  const e = RX_ESTADO;
+  let p = sel === "novo" ? null : pacPorId(sel);
+  if (!p) { p = novoPaciente(String(e.paciente || "").trim()); DB.pacientes.push(p); }
+  const d = p.dados;
+  for (const k of ["documento", "telefone", "sexo", "endereco", "cidade", "uf", "orgao"]) if (e[k]) d[k] = e[k];
+  p.receitas = p.receitas || [];
+  const itens = e.itens.filter(i => String(i.nome || "").trim()).map(i => ({ nome: i.nome, via: i.via, qtd: i.qtd, unidade: i.unidade, posologia: i.posologia, dias: i.dias, medId: i.medId }));
+  p.receitas.push({ id: novoId(), data: e.data || hojeIso(), tipo: e.tipo, itens, orientacoes: e.orientacoes || "", hd: e.hd || "", cid: e.cid || "", justificativa: e.justificativa || "", renovacoes: [] });
+  if (atualizarMeds) for (const i of itens) {
+    const m = p.medicacoes.find(x => rxNorm(x.nome) === rxNorm(i.nome));
+    if (m) { if (i.posologia) m.posologia = i.posologia; m.ativo = true; }
+    else p.medicacoes.push({ id: novoId(), nome: i.nome, posologia: i.posologia || "", inicio: e.data || hojeIso(), medId: i.medId || medIdPorNome(i.nome), ativo: true });
+  }
+  e.pacienteId = p.id;
+  p.atualizado = Date.now(); await salvarDB();
+  return p;
+}
+/* Carrega uma receita salva (ou as medicações em uso) no receituário com a data de hoje. */
+function rxCarregarDoPaciente(p, itens, extra = {}) {
+  const d = p.dados, idade = typeof idadePac === "function" ? idadePac(p) : null;
+  RX_ESTADO = rxEstadoVazio();
+  Object.assign(RX_ESTADO, {
+    paciente: d.nome || "", documento: d.documento || "", telefone: d.telefone || "", endereco: d.endereco || "", cidade: d.cidade || "", uf: d.uf || "", orgao: d.orgao || "",
+    sexo: d.sexo || "", idade: idade === null ? "" : String(idade), pacienteId: p.id, copiaUsada: rxCopiaRecente() ? rxCopiaRecente().em : null,
+    itens: itens.map(i => rxNovoItem({ ...i, qtdAuto: !i.qtd })), ...extra
+  });
+}
+async function rxRenovar(pid, rid, baixar = true) {
+  const p = pacPorId(pid); if (!p) return;
+  const r = (p.receitas || []).find(x => x.id === rid); if (!r) return;
+  rxCarregarDoPaciente(p, r.itens, { tipo: r.tipo || "auto", orientacoes: r.orientacoes || "", hd: r.hd || "", cid: r.cid || "", justificativa: r.justificativa || "",
+    aviso: `${r.tipo === "exames" ? "Solicitação" : "Receita"} de ${dataBR(r.data)} renovada com a data de hoje.` });
+  if (baixar) { r.renovacoes = [...(r.renovacoes || []), hojeIso()]; p.atualizado = Date.now(); await salvarDB(); }
+  ir("receituario");
+  if (baixar) setTimeout(() => rxExportar("baixar"), 200);
+}
+function rxReceitaDasMedicacoes(pid) {
+  const p = pacPorId(pid); if (!p) return;
+  const itens = p.medicacoes.filter(m => m.ativo !== false).map(m => {
+    const it = rxNovoItem({ nome: m.nome, posologia: m.posologia || "", medId: m.medId, via: rxViaSugerida(m.nome, m.posologia) || "USO ORAL", dias: "30" });
+    const q = rxCalcularQuantidade(it); if (q) it.qtd = String(q);
+    return it;
+  });
+  rxCarregarDoPaciente(p, itens, { aviso: "Receita montada com as medicações em uso (30 dias). Confira quantidades e posologias." });
+  ir("receituario");
 }
 
 function rxDesenhar() {
@@ -104,8 +182,9 @@ function rxDesenhar() {
     ${exames ? rxSecaoExames() : rxSecaoItens()}
     <section class="vz-card"><label class="campo largo"><span>${exames ? "Observações" : "Orientações ao paciente (opcional)"}</span><textarea data-rx="orientacoes" rows="3" placeholder="${exames ? "Ex.: trazer exames anteriores." : "Ex.: retorno em 7 dias; procurar o pronto-socorro se falta de ar."}">${esc(e.orientacoes)}</textarea></label></section>
     <section class="vz-card"><h3>Conferência</h3><ul class="vz-acoes-lista" id="rx-avisos"></ul>
-      <div class="vz-acoes-linha rx-acoes"><button class="vz-btn-grande" id="rx-baixar" type="button">${ic("documento")} Baixar PDF</button><button class="seg" id="rx-imprimir" type="button">Abrir / imprimir</button><button class="seg" id="rx-copiar" type="button">Copiar texto</button><button class="seg" id="rx-novo" type="button">Nova receita</button></div>
+      <div class="vz-acoes-linha rx-acoes"><button class="vz-btn-grande" id="rx-baixar" type="button">${ic("documento")} Baixar PDF</button><button class="seg" id="rx-imprimir" type="button">Abrir / imprimir</button><button class="seg" id="rx-copiar" type="button">Copiar texto</button><button class="seg" id="rx-salvar-pac" type="button">${ic("usuario")} Salvar no paciente</button><button class="seg" id="rx-novo" type="button">Nova receita</button></div>
       <p id="rx-status" class="vz-status" aria-live="polite"></p>
+      <div id="rx-salvar-painel"></div>
     </section>
     <section class="vz-card"><h3>Pré-visualização</h3><div id="rx-previa" class="rx-previa"><p class="note">Gerando…</p></div></section>
   </div>`;
@@ -272,6 +351,7 @@ function rxLigar() {
   on("rx-baixar", () => rxExportar("baixar"));
   on("rx-imprimir", () => rxExportar("abrir"));
   on("rx-copiar", () => { const t = rxTexto(e, rxTimbrado()); try { navigator.clipboard.writeText(t).then(() => rxStatus("Texto copiado.")); } catch (err) { rxStatus("Não foi possível copiar."); } });
+  on("rx-salvar-pac", rxPainelSalvar);
   on("rx-novo", () => { const tipo = e.tipo === "exames" ? "exames" : "auto"; RX_ESTADO = rxEstadoVazio(); RX_ESTADO.tipo = tipo; RX_ESTADO.copiaUsada = e.copiaUsada; rxDesenhar(); window.scrollTo(0, 0); });
 }
 function rxRecalcular(card, it, inicial) {
