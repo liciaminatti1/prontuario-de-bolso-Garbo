@@ -50,6 +50,7 @@ const rxNorm = s => String(s || "").toLowerCase().normalize("NFD").replace(/[̀-
 function rxTipoDoMedicamento(m) {
   if (!m || !m.receita) return { tipo: "simples" };
   if (m.receita === "antimicrobiano") return { tipo: "especial", antimicrobiano: true };
+  if (m.receita === "retencao") return { tipo: "especial", retencao: true };
   if (m.receita === "C1") return { tipo: "especial" };
   if (m.receita === "B1") return { tipo: "azul" };
   if (m.receita === "A") return { tipo: "amarela" };
@@ -198,15 +199,17 @@ function rxItemDeLinha(texto, via) {
   }
   return rxNovoItem({ nome: nome.trim(), via, qtd, unidade: unidade || "", qtdAuto: !qtd });
 }
-const RX_RE_VERBO = /^(tomar|aplicar|usar|dar|pingar|instilar|inalar|fazer|colocar|passar|lavar|diluir|administrar|ingerir|mastigar|dissolver|gotejar|borrifar|realizar|manter|suspender|evitar|se\s|em caso|ap[oó]s|antes|durante|uso\s|repetir|associar|trocar|retornar|procurar|tomar)/i;
+const RX_RE_VERBO = /^(depois|em seguida|a partir|semanas?\b|subir|aumentar|reduzir|reavaliar|manter|caso|uso cont[ií]nuo|agulhas?|seringas?|cada|trocar a dose|tomar|aplicar|usar|dar|pingar|instilar|inalar|fazer|colocar|passar|lavar|diluir|administrar|ingerir|mastigar|dissolver|gotejar|borrifar|realizar|manter|suspender|evitar|se\s|em caso|ap[oó]s|antes|durante|uso\s|repetir|associar|trocar|retornar|procurar|tomar)/i;
 /* Linha sem número que começa um medicamento novo (tem dose e não é instrução). */
-const rxPareceNovoItem = l => /\d\s*(mg|mcg|µg|g|ml|mL|ui|UI|%|mg\/ml|unidades)\b/i.test(l) && !RX_RE_VERBO.test(l);
+const rxPareceNovoItem = l => !/^\(/.test(l) && /\d\s*(mg|mcg|µg|g|ml|mL|ui|UI|%|mg\/ml|unidades)\b/i.test(l) && !RX_RE_VERBO.test(l);
 const RX_RE_ORIENT = /^(orienta[cç][oõ]es|obs(erva[cç][aã]o|erva[cç][oõ]es)?|retorno|recomenda[cç][oõ]es|cuidados)\b/i;
 function rxLerPrescricao(texto) {
   const linhas = String(texto || "").replace(/\r/g, "").split("\n");
   const itens = [];
   const orient = [];
   let via = "USO ORAL", atual = null, modoOrient = false, viaExplicita = false;
+  /* Prescrição numerada ("1. ...", "2. ..."): linhas sem número são sempre continuação do item. */
+  const numerada = linhas.some(l => /^\s*\d{1,2}\s*[.)-]\s*\S/.test(l));
   for (const bruta of linhas) {
     const l = bruta.trim();
     if (!l) continue;
@@ -221,10 +224,12 @@ function rxLerPrescricao(texto) {
     if (!mi && !/\d/.test(l) && l.length < 90 && (/:$/.test(l) || (maiusc && (/\s[—–]\s|^\S+\s[—–-]\s/.test(l) || /^(ALTA|PRESCRI|RECEIT|CONDUTA|TRATAMENTO|EM CASO|SE\s|ESQUEMA|OP[CÇ][AÃ]O|ALTERNATIVA)/.test(l))))) { atual = null; continue; }
     if (mi) { modoOrient = false; atual = rxItemDeLinha(mi[2], via); itens.push(atual); continue; }
     /* Depois da posologia, uma linha com inicial maiúscula que não é instrução começa outro medicamento. */
-    const novoAposPosologia = atual && atual.posologia && /^[A-ZÁÉÍÓÚÂÊÔÃÕÇ]/.test(l) && !RX_RE_VERBO.test(l) && !/^\(/.test(l);
-    if (atual && !rxPareceNovoItem(l) && !novoAposPosologia) {
+    const novoAposPosologia = !numerada && atual && atual.posologia && /^[A-ZÁÉÍÓÚÂÊÔÃÕÇ]/.test(l) && !RX_RE_VERBO.test(l) && !/^\(/.test(l);
+    if (atual && (numerada || !rxPareceNovoItem(l)) && !novoAposPosologia) {
       if (/^\(.*\)$/.test(l)) atual.nota = (atual.nota ? atual.nota + " " : "") + l.slice(1, -1);
       else atual.posologia = (atual.posologia ? atual.posologia + " " : "") + l;
+    } else if (numerada) {
+      continue;   /* título ou observação fora de um item numerado */
     } else if (!/^(receitu|prescri|paciente|data\b)/i.test(l)) {
       if (!atual && RX_RE_VERBO.test(l) && itens.length) { const ult = itens[itens.length - 1]; ult.posologia = (ult.posologia ? ult.posologia + " " : "") + l; continue; }
       atual = rxItemDeLinha(l, via);
@@ -292,6 +297,7 @@ function rxAvisos(est) {
     if (!est.idade || !est.sexo) av.push({ g: "alto", t: "Antimicrobiano: a receita deve trazer idade e sexo do paciente (RDC 471/2021)." });
     av.push({ g: "info", t: "Antimicrobiano: validade de 10 dias a partir da emissão; 2 vias (uma retida)." });
   }
+  if (itens.some(i => rxTipoItem(i).retencao)) av.push({ g: "info", t: "Agonista de GLP-1/GIP (semaglutida, tirzepatida, liraglutida, dulaglutida): receita em 2 vias com retenção na farmácia, validade de 90 dias (norma ANVISA 2025 — conferir a vigente). Sai no receituário de controle especial." });
   if (est.tipo === "amarela" && itens.length > 1) av.push({ g: "info", t: "Notificação A: um medicamento por notificação — serão gerados documentos separados." });
   for (const d of docs) for (const i of d.itens) {
     const dias = Number(i.dias) || rxDiasDaPosologia(i.posologia);

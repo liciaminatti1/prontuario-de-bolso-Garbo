@@ -55,5 +55,7 @@ ok(livre.length === 3 && livre[0].qtd === "21" && livre[2].nome === "Lacrimal Ab
 ok(livre.orientacoes === "retorno em 7 dias", "orientações separadas");
 ok(livre[1].via === "USO OFTÁLMICO" && livre[0].via === "USO ORAL", "via deduzida (colírio → oftálmico)", livre.map(i => i.via).join(","));
 ok(r.rxViaSugerida("Cetoconazol 2% creme", "") === "USO TÓPICO" && r.rxViaSugerida("Ciprofloxacino otológico", "") === "USO OTOLÓGICO" && r.rxViaSugerida("Miconazol creme vaginal", "") === "USO VAGINAL", "vias tópica/otológica/vaginal");
+const glp = r.rxLerPrescricao("USO SUBCUTÂNEO\n1. Semaglutida caneta 0,25 mg/0,5 mg (Ozempic) ---- 1 caneta\n   Aplicar 0,25 mg por via subcutânea 1 vez por semana por 4 semanas.\n   Depois aplicar 0,5 mg 1 vez por semana.\n   (0,25 mg é dose de adaptação.)\n   Agulhas para caneta 4 mm: 1 caixa.");
+ok(glp.length === 1 && /Depois aplicar 0,5 mg/.test(glp[0].posologia) && /adaptação/.test(glp[0].nota), "escalonamento e nota ficam no mesmo item", JSON.stringify(glp.map(i => [i.nome, i.posologia, i.nota])));
 console.log(`Receituário: ${total - falhas}/${total}`);
 process.exit(falhas ? 1 : 0);

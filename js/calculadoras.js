@@ -273,7 +273,7 @@ function contarAlertasFicha(f) {
 }
 
 /* ---------- página Medicamentos ---------- */
-const RX_COR = { simples: "", antimicrobiano: "rx-atb", C1: "rx-c1", B1: "rx-b1", A: "rx-a", hospitalar: "rx-hosp" };
+const RX_COR = { simples: "", antimicrobiano: "rx-atb", retencao: "rx-atb", C1: "rx-c1", B1: "rx-b1", A: "rx-a", hospitalar: "rx-hosp" };
 const etiquetaReceita = m => m.receita && m.receita !== "simples"
   ? `<span class="rx-tag ${RX_COR[m.receita] || ""}" title="${esc(RECEITAS[m.receita][1])}">${esc(RECEITAS[m.receita][0])}</span>` : "";
 

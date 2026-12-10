@@ -511,6 +511,7 @@ const CLASSES_MED = [
 const RECEITAS = {
   simples: ["Receita simples", "Receituário comum."],
   antimicrobiano: ["Antimicrobiano", "Receita em 2 vias (1 retida na farmácia), validade de 10 dias (RDC 471/2021)."],
+  retencao: ["Receita com retenção (GLP-1)", "Agonistas de GLP-1/GIP (semaglutida, tirzepatida, liraglutida, dulaglutida): receita em 2 vias, 1 retida na farmácia; validade de 90 dias (norma ANVISA de 2025 — conferir a vigente)."],
   C1: ["Controle especial", "Receita de controle especial em 2 vias (lista C1 e similares), validade de 30 dias."],
   B1: ["Notificação B (azul)", "Notificação de receita B azul + receita; validade de 30 dias, até 60 dias de tratamento."],
   A: ["Notificação A (amarela)", "Notificação de receita A amarela + receita; validade de 30 dias, até 30 dias de tratamento."],
