@@ -72,7 +72,9 @@ registrarFicha({
       "Na gestação atual: pré-eclâmpsia/hipertensão gestacional, DMG, gemelaridade, restrição de crescimento, alteração de líquido amniótico, placenta prévia, isoimunização Rh, sífilis/toxoplasmose/infecções congênitas, anemia grave, ITU de repetição ou pielonefrite",
       "História obstétrica: pré-eclâmpsia grave/eclâmpsia, óbito fetal, parto prematuro, abortamento de repetição, malformação, ≥ 2 cesáreas, intervalo interpartal curto",
       "Fatores individuais: idade < 15 anos ou ≥ 40 anos (conforme protocolo local), IMC < 18,5 ou ≥ 40, vulnerabilidade social extrema",
-      "Classificação deve ser refeita em toda consulta; o risco muda ao longo da gestação"
+      "Risco intermediário (MS 2022: APS + apoio da eMulti/PNAR quando necessário): idade < 15 ou > 35 anos, IMC < 18,5 ou 30–39,9, gestante negra, indígena, quilombola, migrante ou em situação de rua, baixa escolaridade, violência, uso ocasional de drogas/álcool, DMG controlado sem medicação, Hb 9–11, até 2 ITU ou 1 pielonefrite, sífilis (exceto terciária/refratária), hipotireoidismo subclínico diagnosticado na gestação, gemelar dicoriônica",
+      "Classificação deve ser refeita em toda consulta; a estratificação é absoluta (vale o critério de maior risco e a gestante não volta a ser de risco habitual nessa gestação). A APS coordena o cuidado em qualquer nível de risco: não há alta da UBS quando a gestante vai ao PNAR",
+      "Ver a aba Pré-natal para a lista completa de critérios e a estratificação interativa"
     ]
   },
   exames: [
@@ -250,6 +252,7 @@ registrarFicha({
     }
   ],
   fontes: [
+    "IFF/Fiocruz — Curso Cuidado Pré-natal na Atenção Primária à Saúde (autoinstrucional), baseado no Manual de Gestação de Alto Risco MS 2022, CAB 32 e Notas Técnicas do MS",
     "Ministério da Saúde — Portaria GM/MS nº 5.350/2024 (Rede Alyne) e Nota Técnica Conjunta nº 220/2024 (exames do pré-natal)",
     "Ministério da Saúde — Caderneta da Gestante (edição vigente, com curvas brasileiras de ganho de peso)",
     "Ministério da Saúde — Manual de Gestação de Alto Risco (2022)",
@@ -260,6 +263,6 @@ registrarFicha({
     "FEBRASGO — Position statement: ganho de peso gestacional (2023) e curvas brasileiras de ganho de peso (Kac/Surita, 2024): baixo peso 9,7–12,2 kg; eutrofia 8,0–12,0; sobrepeso 7,0–9,0; obesidade 5,0–7,2 kg",
     "FEBRASGO e RBEHG — Posicionamentos de mar/abr de 2026: cálcio deixa de ser recomendado para prevenção de pré-eclâmpsia (após Cochrane, Cluver et al., 2025)"
   ],
-  revisao: "2026-11-09",
-  versao: "1.1"
+  revisao: "2026-12-14",
+  versao: "1.2"
 });

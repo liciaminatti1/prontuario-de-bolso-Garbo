@@ -9,8 +9,8 @@ registrarFicha({
   resumo: "Hb < 11 g/dL na gestação (OMS). Classificação, investigação (ferropriva, hemoglobinopatias, deficiência de folato/B12), tratamento oral, indicação de ferro endovenoso e de transfusão e encaminhamento.",
   palavrasChave: "anemia gestacao gestante hemoglobina ferropriva ferritina sulfato ferroso sacarato de hidroxido ferrico ferro endovenoso talassemia traco falciforme acido folico b12 transfusao",
   critico: {
-    tempo: "Hb < 8: PNAR / ferro IV",
-    texto: "Hb < 8 g/dL, anemia sintomática ou perto do parto: encaminhar ao PNAR e considerar ferro endovenoso (2º–3º trimestre). Hb < 7 com sintomas ou sangramento: avaliar transfusão no hospital."
+    tempo: "Hb < 9: PNAR · Hb ≤ 7: hospital",
+    texto: "Estratificação MS 2022: Hb 9–11 g/dL = risco intermediário (tratar na APS); Hb < 9 g/dL ou anemia refratária = alto risco (PNAR, considerar ferro endovenoso no 2º–3º trimestre); Hb ≤ 7 g/dL = hospital no mesmo dia."
   },
   alarmes: [
     "Hb < 7 g/dL ou dispneia, taquicardia, síncope, dor torácica",
@@ -24,6 +24,7 @@ registrarFicha({
     "Microcítica: tratar como ferropriva (dose terapêutica) e pedir ferritina; ferritina < 30 ng/mL confirma (inflamação eleva a ferritina)",
     "Microcítica com ferritina normal ou sem resposta: eletroforese de hemoglobina (talassemia, traço falciforme); não insistir em ferro",
     "Macrocítica: dosar B12 e folato; vegetarianas, bariátricas, etilistas",
+    "Hb 9–11 g/dL: dose terapêutica de 120–200 mg de ferro elementar/dia (3 a 5 comprimidos de sulfato ferroso 40 mg; MS) longe do cálcio, EPF e tratamento de parasitose; repetir Hb em 30–60 dias",
     "Ferro oral: 120–240 mg de ferro elementar/dia (ou dose em dias alternados, com menos efeitos e boa absorção); manter fólico e cálcio separados do ferro (ver ficha Suplementação na gestação)",
     "Reavaliar Hb em 30–60 dias: esperado subir ≥ 1 g/dL em 4 semanas; sem resposta → checar adesão, perdas, parasitose e outras causas",
     "Ferro endovenoso (sacarato de hidróxido férrico) no 2º–3º trimestre se intolerância ou falha ao oral, anemia moderada a grave ou parto próximo (< 4 semanas) — em serviço de referência",
@@ -58,15 +59,16 @@ registrarFicha({
     "Volte com o exame de sangue na data marcada"
   ],
   encaminhar: [
-    "PNAR: Hb < 8 g/dL, anemia sem resposta após 4–8 semanas, hemoglobinopatia (doença falciforme, talassemia maior/intermedia)",
-    "Hospital no mesmo dia: Hb < 7 com sintomas, sangramento ativo, suspeita de hemólise/HELLP"
+    "PNAR (alto risco, MS 2022): Hb < 9 g/dL ou anemia refratária (sem resposta após 30–60 dias de tratamento), hemoglobinopatia (doença falciforme, talassemia maior/intermedia)",
+    "Hospital no mesmo dia: Hb ≤ 7 g/dL, sintomas (dispneia, taquicardia, síncope), sangramento ativo, suspeita de hemólise/HELLP"
   ],
   fontes: [
+    "IFF/Fiocruz — Curso Cuidado Pré-natal na Atenção Primária à Saúde (autoinstrucional), baseado no Manual de Gestação de Alto Risco MS 2022, CAB 32 e Notas Técnicas do MS",
     "OMS — Guideline on haemoglobin cutoffs to define anaemia in individuals and populations (2024)",
     "Ministério da Saúde — Manual de Gestação de Alto Risco (2022)",
     "Ministério da Saúde — Programa Nacional de Suplementação de Ferro: manual de condutas (2022)",
     "FEBRASGO — Protocolo: Anemia na gestação (2021)"
   ],
-  revisao: "2026-10-24",
-  versao: "1.0"
+  revisao: "2026-12-14",
+  versao: "1.1"
 });

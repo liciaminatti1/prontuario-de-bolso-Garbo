@@ -126,6 +126,7 @@ function desenharMenu() {
       ${item("", "inicio", "Início")}
       ${item("pacientes", "usuario", "Pacientes")}
       ${item("hipoteses", "lampada", "Hipóteses diagnósticas")}
+      ${item("prenatal", "bebe", "Pré-natal")}
       ${item("exames", "tubo", "Exames")}
       ${item("receituario", "receita", "Receituário e pedidos")}
       ${item("vagazero", "ambulancia", "Vaga Zero")}
@@ -291,6 +292,7 @@ function telaInicio() {
         ${card("pacientes", "usuario", "Pacientes", "Prontuário de acompanhamento com exames, medicações e alertas", "c5")}
         <a class="mod-card c8" href="#hipoteses"><span class="mod-ic">${ic("lampada")}</span><b>Hipóteses diagnósticas</b><span>Sintomas, sinais vitais ou anamnese → diagnósticos e condutas</span></a>
         <a class="mod-card c10" href="#receituario"><span class="mod-ic">${ic("receita")}</span><b>Receituário e pedidos</b><span>Receita simples, controle especial, azul, amarela, digital e exames no seu timbrado (PDF)</span></a>
+        <a class="mod-card c11" href="#prenatal"><span class="mod-ic">${ic("bebe")}</span><b>Pré-natal</b><span>IG e DPP, exames por trimestre, estratificação de risco (MS 2022), condutas e busca no material</span></a>
         <a class="mod-card c9" href="#exames"><span class="mod-ic">${ic("tubo")}</span><b>Exames</b><span>Referências, interpretação de resultados e laudos (foto/PDF), indicação e solicitação</span></a>
         <a class="mod-card c7" href="#vagazero"><span class="mod-ic">${ic("ambulancia")}</span><b>Vaga Zero</b><span>Transporte inter-hospitalar: riscos, checklist, doses e SBAR</span></a>
         <a class="mod-card c6" href="#fichas" data-esp-card="procedimentos"><span class="mod-ic">${ic("bisturi")}</span><b>Procedimentos</b><span>Passo a passo, materiais e checagens</span></a>
@@ -645,6 +647,7 @@ function rota() {
   if (h === "vagazero") { telaVagaZero(); return; }
   if (h === "hipoteses") { telaHipoteses(); return; }
   if (h === "exames") { telaExames(); return; }
+  if (h === "prenatal" || h.startsWith("prenatal~")) { telaPrenatal(); return; }
   if (h.startsWith("pac-")) { telaPaciente(h.slice(4)); return; }
   const f = fichaPorId(h);
   if (f) { Historico.registrar(f.id); telaFicha(f); return; }

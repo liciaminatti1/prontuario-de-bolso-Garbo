@@ -28,6 +28,12 @@ registrarFicha({
     "Rh negativo: Coombs indireto no início e repetir no 2º e 3º trimestres (mensal a partir de 24 semanas, conforme protocolo); positivo → PNAR",
     "Toxoplasmose suscetível (IgG e IgM não reagentes): orientar prevenção e repetir sorologia a cada trimestre",
     "Registrar todos os resultados na Caderneta da Gestante; testes de sífilis e HIV são repetidos na admissão para o parto",
+    "Adicionais conforme risco: NAAT para clamídia e gonococo em ≤ 30 anos (se disponível); eletroforese de hemoglobina (mulher negra, história familiar de doença falciforme ou anemia crônica); EPF só com indicação clínica; citopatológico se rastreio em atraso (≥ 25 anos)",
+    "Anti-HCV se fator de risco: HIV, hemodiálise, ALT alterada sem causa, transfusão/transplante antes de 1993, acidente biológico, uso de drogas; múltiplas parcerias: repetir HIV e sífilis em intervalos menores",
+    "Após 1 episódio de ITU ou bacteriúria: urocultura de controle 1–2 semanas após o tratamento e depois mensal até o parto",
+    "TSH não é rastreio universal: pedir se doença tireoidiana prévia/sintomas, anti-TPO+/bócio, DM1 ou autoimune, perda gestacional/prematuro/infertilidade, história familiar, obesidade mórbida, amiodarona/lítio, radiação ou cirurgia cervical",
+    "Rh negativo com Coombs indireto negativo: profilaxia anti-D conforme protocolo; não repetir o Coombs após a imunoglobulina (falso positivo até 1:4–1:8 por 8–12 semanas)",
+    "Cada exame segue 5 passos: solicitar → monitorar (busca ativa se faltar) → interpretar → agir → registrar no prontuário e na Caderneta",
     "Notificação compulsória: sífilis em gestante, HIV em gestante, hepatites virais, toxoplasmose gestacional, HTLV em gestante"
   ],
   exames: [
@@ -108,6 +114,7 @@ registrarFicha({
     "Maternidade/PS: anemia sintomática grave"
   ],
   fontes: [
+    "IFF/Fiocruz — Curso Cuidado Pré-natal na Atenção Primária à Saúde (autoinstrucional), baseado no Manual de Gestação de Alto Risco MS 2022, CAB 32 e Notas Técnicas do MS",
     "Ministério da Saúde — Portaria GM/MS nº 5.350/2024 (Rede Alyne) e Nota Técnica Conjunta nº 220/2024 (inclusão de HTLV e testes rápidos de hepatites B e C)",
     "Ministério da Saúde — PCDT para Prevenção da Transmissão Vertical de HIV, Sífilis e Hepatites Virais (2022)",
     "Ministério da Saúde — Manual de Gestação de Alto Risco (2022)",
@@ -115,6 +122,6 @@ registrarFicha({
     "OPAS/MS/FEBRASGO/SBD — Rastreamento e diagnóstico de diabetes mellitus gestacional no Brasil (2016)",
     "Ministério da Saúde — Protocolo de notificação e investigação: toxoplasmose gestacional e congênita (2018)"
   ],
-  revisao: "2026-10-21",
-  versao: "1.0"
+  revisao: "2026-12-14",
+  versao: "1.1"
 });

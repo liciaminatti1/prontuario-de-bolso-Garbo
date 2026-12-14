@@ -17,6 +17,10 @@ Toda ficha traz **prescrição ambulatorial e/ou hospitalar pronta para copiar**
 
 ---
 
+## Pré-natal
+
+Menu **Pré-natal** (`#prenatal`), no modelo do SUS: **busca** em todo o material (síntese do curso Cuidado Pré-natal na APS — IFF/Fiocruz, com MS 2022, CAB 32 e Notas Técnicas; trechos `[COMPL]` a conferir), **idade gestacional e DPP** (DUM e/ou USG, regra de datação da ACOG), próxima consulta e **ações por IG**, **pedidos de exame por trimestre** e **receita de suplementação** prontos no Receituário, **estratificação de risco** interativa (MS 2022, absoluta) e o **guia** completo com as fichas relacionadas. Testes: `node ferramentas/testar-prenatal.js`.
+
 ## Receituário e pedidos
 
 Menu **Receituário e pedidos** (`#receituario`): receita e solicitação de exames sobre o **timbrado original da médica** (`img/timbrado/receita.png` e `controle-especial.png`, montados a partir dos arquivos dela), preenchendo só os campos (Paciente, Data, via, título, itens e identificação do comprador), com **PDF gerado no aparelho** (jsPDF) e pré-visualização.

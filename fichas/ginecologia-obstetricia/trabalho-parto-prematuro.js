@@ -92,6 +92,17 @@ registrarFicha({
   ],
   tratamento: [
     {
+      droga: "Progesterona micronizada vaginal (prevenção, fora do trabalho de parto)",
+      linha: "adj",
+      dose: "200 mg",
+      via: "Vaginal",
+      intervalo: "1 vez à noite",
+      duracao: "Colo < 25 mm na USG transvaginal (19–24 sem): até 36 semanas e 6 dias. Parto prematuro espontâneo prévio: iniciar com 16 semanas + medida seriada do colo de 16 a 24 semanas",
+      monitorizacao: "Comprimento do colo, sinais de TPP",
+      contraindicacoes: "Não é tocolítico: não usar para tratar TPP em curso; ruptura de membranas",
+      ajustes: "Em geral não disponível no SUS: checar acesso. Suspeita de insuficiência istmo-cervical (perda indolor no 2º trimestre): especialista (cerclagem)"
+    },
+    {
       droga: "Nifedipino (tocólise)",
       linha: "l1",
       dose: "Ataque 20 mg VO; se contrações persistirem, novas doses de 10–20 mg conforme protocolo; manutenção 20 mg",
@@ -215,6 +226,7 @@ registrarFicha({
     }
   ],
   fontes: [
+    "IFF/Fiocruz — Curso Cuidado Pré-natal na Atenção Primária à Saúde (autoinstrucional), baseado no Manual de Gestação de Alto Risco MS 2022, CAB 32 e Notas Técnicas do MS",
     "Ministério da Saúde — Manual de Gestação de Alto Risco (2022)",
     "OMS — Recommendations on antenatal corticosteroids for improving preterm birth outcomes (2022) e Recommendations on interventions to improve preterm birth outcomes (2015)",
     "FEBRASGO — Tratado de Obstetrícia (2019)",
@@ -222,6 +234,6 @@ registrarFicha({
     "ACOG — Committee Opinion nº 797: Prevention of group B streptococcal early-onset disease in newborns (2020)",
     "Bula de atosibano (ANVISA)"
   ],
-  revisao: "2026-10-24",
-  versao: "1.0"
+  revisao: "2026-12-14",
+  versao: "1.1"
 });
