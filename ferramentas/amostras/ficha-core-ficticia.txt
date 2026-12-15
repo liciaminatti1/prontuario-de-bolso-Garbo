@@ -1,0 +1,74 @@
+08/12/2026, 12:18                                   Impressão de Ficha | SEM TITULO - FICHA PEDIATRIA
+GOVERNO DO MATO GROSSO DO SUL                                                     Nº
+                                                                                  FICHA
+                                                                                  CL-0000001-26
+Unidade Solicitante                                   Município
+HOSPITAL MUNICIPAL FICTÍCIO                           Cidade Exemplo
+Telefone                                              Outros telefones
+(067) 90000-0000
+Profissional Solicitante                              CRM
+MEDICA SOLICITANTE TESTE                              000001
+Nome do Paciente                                      Nome Social                          Nome da Mãe
+PACIENTE FICTICIA DE TESTE                                                                 MAE FICTICIA DE TESTE
+Data de Nascimento        Idade                       Sexo           CNS
+04/03/2014                12 anos 9 meses 5 dias      Feminino
+Município do Paciente                                 Plano de Saúde
+CIDADE EXEMPLO                                        Não: Não informado
+Médico Regulador Atual                                CRM Regulador Atual
+REGULADOR FICTICIO                                    0002
+Unidade de Regulação Atual
+CORE
+Dados Clínicos
+09/12/2026 11:55:31 - PAD
+FICHA PEDIATRIA
+P.A.             FC               FR              Glasgow         SAT.O2 AA        Temperatura      Peso
+80 x 50 mmHg     114 bpm          22 rpm          10              99 (%)           36.200 ºC        65.000 Kg
+Internações Prévias? NÃO
+Está com tosse? NÃO
+Alergia a Medicamentos? NÃO
+Violência Doméstica NÃO      Abuso Sexual NÃO      Paciente Institucionalizado NÃO
+Sinais e sintomas de gravidade que possam justificar Internação em UTI? NÃO
+Histórico com data de início dos sintomas
+PCTE PORTADORA DE SINDROME DE DOW E AUTISMO VITIMA DE ACIDENTE AUTOMOBILISTICO, DE GRANDE SINERGIA,
+(ATROPELAMENTO) APRESENTANDO REBAIXAMENTO DE NIVEL DE CONSCIENCIA, MULTIPLOS FERIMENTOS COM MAIOR EM MIE,
+CERCA DE 20 CM COM EXPOSIÇÃO DE TECIDO ADIPOSO EM HOMEOSTASIA POR TROMBO, REALIZADO SUTURA DE PLANOS, SINAIS
+DE FRATURA EM MIE, PÉ COM EDEMA ACENTUADO E EQUIMOSE.TEVE SINCOPE NO MOMENTO DO ACIDENTE, COM RETORNO PARCIAL
+DO ESTADO NEUROLÓGICO BASAL.
+Comorbidades
+- Obesidade - Outras Comorbidades
+Outras Comorbidades
+AUTISMO /SINDROME DOWN
+Medicações Referentes às Comorbidades                       RAIO - X
+RISPERIDONA, CERBAMAZEPANI, FLUOXETINA                      NÃO REALIZADOS DEVIDO A INSTABILIDADE HEMODINAMICA
+Suporte de oxigenação em uso: Máscara de venturi
+Gasometria arterial
+NÃO DISPONIVEL NA UNIDADE
+Exame físico
+MEG, HIPOCRADA +/4+, HIDRATADA, AAA ACV: RCR 2T BNF S/S AR: MV+SRA, EUPNEICA, SAT 97% EM MASCARA 7L/MIN ABD:
+GLOBOSO POR PANICULO ADIPODO, RHA+, NORMOTIMPANICO, SEM FACEIS DE DOR A PALPAÇÃO SUPERFICIAL E PROFUNDA. MMII:
+EDEMA EM MEMBRO ESQUERDO, AREA DE SUTURA EM REGIÃO DE JOELHO CERCADE 2 CM, EQUIMOSE E EDEMA EM PE ESQUERDO,
+TEC < 3S
+Exames complementares
+NÃO REALIZADOS, PACIENTE COM NECESSIDADE DE TC DE CRANIO NO QUAL NÃO DISPOMOS NA UNIDADE
+Conduta tomada
+EXPANSÃO VOLEMICA, HEMOESTASIA DE CORTES POR SUTURA, OXIGENIOTERAPIA, ATB DOSE DE ATAQUE VISTO O GRAU DA LESÃO,
+VIGILANCIA CARDIACA E NEUROLOGICA
+Dados adicionais:
+[09/12/2026 às 12:02 por REGULADOR FICTICIO] Informado via whatsapp Hospital Destino Teste sobre o encaminhamento do paciente em
+caráter de vaga zero para Hospital de referência. Aguardo ciência. Favor informar nome e CRM do Médico do transporte.
+[09/12/2026 às 12:04 por MEDICA SOLICITANTE TESTE CRM :000001] DR. MEDICO TRANSPORTE TESTE CRM 0003
+[09/12/2026 às 12:05 por OPERADOR FICTICIO] Informo HOSPITAL DESTINO TESTE (Fulano) via APP de MSG sobre vaga liberada
+Arquivos
+Nenhum histórico registrado
+CID 1
+S06.0 - CONCUSSÃO CEREBRAL
+CID 2
+não informado
+1º Recurso
+Especialidade - NEUROCIRURGIA
+2º Recurso
+Exame - TOMOGRAFIA COMPUTADORIZADA
+Recursos solicitados
+SINAIS DE TCE MODERADO, NECESSITA DE AVALIAÇÃO NEUROCIRÚRGICA E TC DE CRÂNIO
+Classificação de atendimento: 1.2 - Resolver em 30 minutos
+Unidade Receptora

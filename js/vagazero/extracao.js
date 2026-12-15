@@ -290,30 +290,74 @@ async function vzOcr(imagem, progresso) {
       langPath: VZ_URL("vendor/tesseract/lang"), gzip: true,
       logger: m => { if (progresso && m.status === "recognizing text") progresso(`Lendo texto… ${Math.round(m.progress * 100)}%`); }
     });
-    await vzOcrWorker.setParameters({ preserve_interword_spaces: "1" });
+    /* PSM 4 (coluna única de tamanhos variados) lê melhor as fichas impressas em tabela que o modo automático. */
+    await vzOcrWorker.setParameters({ preserve_interword_spaces: "1", tessedit_pageseg_mode: "4" });
   }
   const { data } = await vzOcrWorker.recognize(imagem);
   return data.text;
 }
 
-/* Prepara a foto para OCR: escala ~2000 px de largura, tons de cinza e contraste. */
+/* Prepara a foto para OCR:
+   1) respeita a orientação EXIF (foto de celular deitada) e amplia para ~2600 px de largura;
+   2) endireita a página (testa ângulos de −6° a +6° e escolhe o de linhas mais nítidas);
+   3) binarização ADAPTATIVA (limiar pela média local): remove sombra, dedo e o fundo cinza das tabelas,
+      que fazia o OCR perder os sinais vitais. */
 async function vzPrepararImagem(arquivo) {
-  const bmp = await createImageBitmap(arquivo);
-  const escala = Math.min(2.5, Math.max(1, 2000 / bmp.width));
+  let bmp;
+  try { bmp = await createImageBitmap(arquivo, { imageOrientation: "from-image" }); }
+  catch (e) {
+    if (/hei[cf]/i.test(arquivo.type) || /\.hei[cf]$/i.test(arquivo.name || "")) throw new Error("Este navegador não abre fotos HEIC. No iPhone, envie pelo app de Fotos (converte para JPG) ou tire print da foto.");
+    throw e;
+  }
+  const largura = 2600, escala = largura / bmp.width;
+  /* Ângulo: testado numa cópia pequena, pela variância da projeção horizontal. */
+  const angulo = window.VZ_ANGULO_FIXO !== undefined ? window.VZ_ANGULO_FIXO : (() => {
+    /* Só o miolo da folha (60% central) e só tinta escura: o fundo (maca, mesa, dedo) não decide o ângulo. */
+    const w = 800, h = Math.round(bmp.height * w / bmp.width), c = document.createElement("canvas"); c.width = w; c.height = h;
+    const ctx = c.getContext("2d", { willReadFrequently: true });
+    const x0 = Math.round(w * 0.2), x1 = Math.round(w * 0.8), y0 = Math.round(h * 0.2), y1 = Math.round(h * 0.8);
+    const nota = a => {
+      ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, w, h);
+      ctx.translate(w / 2, h / 2); ctx.rotate(a * Math.PI / 180); ctx.drawImage(bmp, -w / 2, -h / 2, w, h);
+      const d = ctx.getImageData(x0, y0, x1 - x0, y1 - y0).data, W2 = x1 - x0, H2 = y1 - y0;
+      let soma = 0; const g = new Float32Array(W2 * H2);
+      for (let k = 0; k < W2 * H2; k++) { g[k] = (d[k * 4] + d[k * 4 + 1] + d[k * 4 + 2]) / 3; soma += g[k]; }
+      const lim = soma / (W2 * H2) - 40, linhas = new Float64Array(H2);
+      for (let y = 0; y < H2; y++) { let n = 0; for (let x = 0; x < W2; x++) if (g[y * W2 + x] < lim) n++; linhas[y] = n; }
+      let m = 0; for (const v of linhas) m += v; m /= H2; let v = 0; for (const x of linhas) v += (x - m) ** 2; return v;
+    };
+    let melhor = 0, melhorV = nota(0);
+    for (let a = -6; a <= 6; a += 0.5) { if (!a) continue; const v = nota(a); if (v > melhorV) { melhorV = v; melhor = a; } }
+    /* Inclinação leve (< 2,5°) o OCR tolera melhor sem girar; só endireita fotos bem tortas e com ganho claro. */
+    return Math.abs(melhor) >= 2.5 && melhorV > nota(0) * 1.15 ? melhor : 0;
+  })();
   const c = document.createElement("canvas");
   c.width = Math.round(bmp.width * escala); c.height = Math.round(bmp.height * escala);
   const ctx = c.getContext("2d", { willReadFrequently: true });
-  ctx.drawImage(bmp, 0, 0, c.width, c.height);
-  const img = ctx.getImageData(0, 0, c.width, c.height), d = img.data;
-  let min = 255, max = 0;
-  for (let i = 0; i < d.length; i += 4) { const g = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; d[i] = g; if (g < min) min = g; if (g > max) max = g; }
-  const k = 255 / Math.max(1, max - min);
-  for (let i = 0; i < d.length; i += 4) { const g = (d[i] - min) * k; d[i] = d[i + 1] = d[i + 2] = g; }
+  ctx.imageSmoothingQuality = "high"; ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height);
+  ctx.translate(c.width / 2, c.height / 2); ctx.rotate(angulo * Math.PI / 180); ctx.drawImage(bmp, -c.width / 2, -c.height / 2, c.width, c.height);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  const W = c.width, H = c.height, img = ctx.getImageData(0, 0, W, H), d = img.data;
+  const g = new Float32Array(W * H);
+  for (let i = 0; i < W * H; i++) g[i] = 0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2];
+  const I = new Float64Array((W + 1) * (H + 1));
+  for (let y = 0; y < H; y++) { let s = 0; for (let x = 0; x < W; x++) { s += g[y * W + x]; I[(y + 1) * (W + 1) + x + 1] = I[y * (W + 1) + x + 1] + s; } }
+  const r = Math.round(W / 60);
+  for (let y = 0; y < H; y++) {
+    const y0 = Math.max(0, y - r), y1 = Math.min(H, y + r + 1);
+    for (let x = 0; x < W; x++) {
+      const x0 = Math.max(0, x - r), x1 = Math.min(W, x + r + 1);
+      const m = (I[y1 * (W + 1) + x1] - I[y0 * (W + 1) + x1] - I[y1 * (W + 1) + x0] + I[y0 * (W + 1) + x0]) / ((x1 - x0) * (y1 - y0));
+      const v = g[y * W + x] < m * 0.88 ? 0 : 255, k = (y * W + x) * 4; d[k] = d[k + 1] = d[k + 2] = v;
+    }
+  }
   ctx.putImageData(img, 0, 0);
+  c.vzAngulo = angulo;
   return c;
 }
 
-/* Texto de um PDF: usa a camada de texto; página sem texto (escaneada) vai para OCR. */
+/* Texto de um PDF (todas as páginas): usa a camada de texto preservando as COLUNAS (espaços proporcionais à
+   distância entre os trechos), para que "Data   Hora" e seus valores continuem alinhados; página sem texto → OCR. */
 async function vzLerPdf(arquivo, progresso) {
   const pdfjs = await vzCarregarPdfjs();
   const doc = await pdfjs.getDocument({ data: new Uint8Array(await arquivo.arrayBuffer()) }).promise;
@@ -323,13 +367,26 @@ async function vzLerPdf(arquivo, progresso) {
     const pag = await doc.getPage(p);
     const tc = await pag.getTextContent();
     const linhas = {};
-    for (const it of tc.items) { const y = Math.round(it.transform[5] / 3) * 3; (linhas[y] ||= []).push({ x: it.transform[4], s: it.str }); }
-    let texto = Object.keys(linhas).map(Number).sort((a, b) => b - a)
-      .map(y => linhas[y].sort((a, b) => a.x - b.x).map(i => i.s).join(" ").replace(/\s+/g, " ").trim()).filter(Boolean).join("\n");
+    let somaLarg = 0, somaCar = 0;
+    for (const it of tc.items) {
+      if (!it.str) continue;
+      const y = Math.round(it.transform[5] / 3) * 3; (linhas[y] ||= []).push({ x: it.transform[4], w: it.width || 0, s: it.str });
+      if (it.width && it.str.length) { somaLarg += it.width; somaCar += it.str.length; }
+    }
+    const larguraCar = somaCar ? somaLarg / somaCar : 5;
+    let texto = Object.keys(linhas).map(Number).sort((a, b) => b - a).map(y => {
+      let l = "";
+      for (const it of linhas[y].sort((a, b) => a.x - b.x)) {
+        const col = Math.round(it.x / larguraCar);
+        l += (l.length < col ? " ".repeat(col - l.length) : (l && !l.endsWith(" ") ? " " : "")) + it.s;
+      }
+      return l.replace(/\s+$/, "");
+    }).filter(l => l.trim()).join("\n");
     if (texto.replace(/\s/g, "").length < 30) {
-      const vp = pag.getViewport({ scale: 2 });
+      const vp = pag.getViewport({ scale: 2.5 });
       const c = document.createElement("canvas"); c.width = vp.width; c.height = vp.height;
-      await pag.render({ canvasContext: c.getContext("2d"), viewport: vp }).promise;
+      const cx = c.getContext("2d"); cx.fillStyle = "#fff"; cx.fillRect(0, 0, c.width, c.height);
+      await pag.render({ canvasContext: cx, viewport: vp }).promise;
       texto = await vzOcr(c, progresso);
     }
     paginas.push(texto);
@@ -340,9 +397,9 @@ async function vzLerPdf(arquivo, progresso) {
 /* Ponto de entrada: arquivo (PDF ou imagem) → texto. */
 async function vzLerArquivo(arquivo, progresso) {
   if (arquivo.type === "application/pdf" || /\.pdf$/i.test(arquivo.name)) return vzLerPdf(arquivo, progresso);
-  if (/^image\//.test(arquivo.type)) { progresso && progresso("Preparando a imagem…"); return vzOcr(await vzPrepararImagem(arquivo), progresso); }
+  if (/^image\//.test(arquivo.type) || /\.(jpe?g|png|webp|hei[cf])$/i.test(arquivo.name || "")) { progresso && progresso("Preparando a imagem (endireitar e limpar sombra)…"); return vzOcr(await vzPrepararImagem(arquivo), progresso); }
   if (/^text\//.test(arquivo.type)) return arquivo.text();
-  throw new Error("Formato não suportado: envie foto (JPG/PNG) ou PDF.");
+  throw new Error("Formato não suportado: envie foto (JPG/PNG/HEIC) ou PDF.");
 }
 
 if (typeof module !== "undefined") module.exports = { vzExtrairCampos, vzSemAcento };

@@ -294,7 +294,7 @@ function telaInicio() {
         <a class="mod-card c10" href="#receituario"><span class="mod-ic">${ic("receita")}</span><b>Receituário e pedidos</b><span>Receita simples, controle especial, azul, amarela, digital e exames no seu timbrado (PDF)</span></a>
         <a class="mod-card c11" href="#prenatal"><span class="mod-ic">${ic("bebe")}</span><b>Pré-natal</b><span>IG e DPP, exames por trimestre, estratificação de risco (MS 2022), condutas e busca no material</span></a>
         <a class="mod-card c9" href="#exames"><span class="mod-ic">${ic("tubo")}</span><b>Exames</b><span>Referências, interpretação de resultados e laudos (foto/PDF), indicação e solicitação</span></a>
-        <a class="mod-card c7" href="#vagazero"><span class="mod-ic">${ic("ambulancia")}</span><b>Vaga Zero</b><span>Transporte inter-hospitalar: riscos, checklist, doses e SBAR</span></a>
+        <a class="mod-card c7" href="#vagazero"><span class="mod-ic">${ic("ambulancia")}</span><b>Vaga Zero</b><span>Anexe a ficha da regulação: plano de transporte com doses, monitorização e SBAR</span></a>
         <a class="mod-card c6" href="#fichas" data-esp-card="procedimentos"><span class="mod-ic">${ic("bisturi")}</span><b>Procedimentos</b><span>Passo a passo, materiais e checagens</span></a>
       </div>
       <section class="painel">
@@ -644,7 +644,8 @@ function rota() {
   }
   contextoDocumento = {};
   if (h === "pacientes") { telaPacientes(); return; }
-  if (h === "vagazero") { telaVagaZero(); return; }
+  if (h === "vagazero") { telaVagaZeroPlano(); return; }
+  if (h === "vagazero-completo") { telaVagaZero(); return; }
   if (h === "hipoteses") { telaHipoteses(); return; }
   if (h === "exames") { telaExames(); return; }
   if (h === "prenatal" || h.startsWith("prenatal~")) { telaPrenatal(); return; }
