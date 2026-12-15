@@ -7,16 +7,15 @@ let VZN = vznVazio();
 function vznVazio() { return { etapa: "anexar", texto: "", campos: {}, extra: {}, plano: null, aba: "resumo", registro: [], prontos: {}, status: "", incluirNome: false, arquivos: [] }; }
 
 const VZN_CONF = { certo: ["✓", "lido com certeza", "ok"], provavel: ["?", "provável — conferir", "warn"], nao: ["✗", "não encontrado", "alarm"], editado: ["✎", "editado por você", "info"] };
+/* Só o essencial: nome, idade, sexo, peso, sinais vitais, medicações em uso, comorbidades e história clínica. */
 const VZN_GRUPOS = [
-  ["Identificação", [["data", "Data"], ["hora", "Hora"], ["ficha", "Nº da ficha"], ["unidadeSolicitante", "Unidade solicitante"], ["municipio", "Município (origem)"], ["medicoSolicitante", "Médico solicitante"], ["crmSolicitante", "CRM solicitante"],
-    ["medicoRegulador", "Médico regulador"], ["crmRegulador", "CRM regulador"], ["unidadeReceptora", "Unidade receptora"], ["nome", "Nome do paciente", "sens"], ["nomeMae", "Nome da mãe", "sens"],
-    ["nascimento", "Nascimento"], ["idade", "Idade (escrita)"], ["sexo", "Sexo (F/M)"], ["peso", "Peso (kg)"]]],
-  ["Sinais vitais", [["pas", "PA sistólica"], ["pad", "PA diastólica"], ["fc", "FC (bpm)"], ["fr", "FR (irpm)"], ["glasgow", "Glasgow"], ["spo2", "SpO₂ (%) da tabela"], ["spo2Condicao", "Condição da SpO₂ da tabela"], ["spo2ExameFisico", "SpO₂ no exame físico"], ["suporteO2", "Suporte de O₂"], ["temp", "Temperatura (°C)"]]],
-  ["Quadro clínico", [["historico", "Histórico", "longo"], ["exameFisico", "Exame físico", "longo"], ["comorbidades", "Comorbidades"], ["outrasComorbidades", "Outras comorbidades"], ["medicacoes", "Medicações contínuas"],
-    ["alergiaMed", "Alergia a medicamentos (SIM/NÃO)"], ["alergiaQual", "Alergia — a quê"], ["raioX", "Raio-X"], ["gasometria", "Gasometria"], ["examesComplementares", "Exames complementares", "longo"], ["conduta", "Conduta na origem", "longo"], ["resumo", "Resumo clínico", "longo"]]],
-  ["Regulação", [["gravidadeUTI", "Ficha diz: gravidade p/ UTI"], ["vagaLiberada", "Vaga liberada"], ["destino", "Hospital de destino"], ["medicoTransporte", "Médico do transporte"], ["cid", "CID"], ["especialidade", "Especialidade / recurso"], ["recursoExame", "Exame solicitado"], ["justificativa", "Justificativa"], ["prioridade", "Prioridade"]]]
+  ["Paciente", [["nome", "Nome", "sens"], ["idade", "Idade"], ["sexo", "Sexo (F/M)"], ["peso", "Peso (kg)"]]],
+  ["Sinais vitais", [["pas", "PA sistólica"], ["pad", "PA diastólica"], ["fc", "FC (bpm)"], ["fr", "FR (irpm)"], ["glasgow", "Glasgow"], ["spo2", "SpO₂ (%)"], ["spo2Condicao", "SpO₂ medida em (ar ambiente / O₂)"], ["temp", "Temperatura (°C)"]]],
+  ["Medicações em uso", [["medicacoes", "Medicações em uso"]]],
+  ["Comorbidades", [["comorbidades", "Comorbidades"]]],
+  ["História clínica", [["historico", "História clínica (histórico, exame físico e conduta)", "longo"]]]
 ];
-const VZN_EXTRAS = [["horasDesdeTrauma", "Horas desde o trauma (decide o ácido tranexâmico)", "number"], ["tempoTransporteMin", "Tempo estimado de transporte (min)", "number"], ["alturaCm", "Altura (cm) — refina o peso ideal", "number"],
+const VZN_EXTRAS = [["alergias", "Alergias a medicamentos (se houver)", "text"], ["horasDesdeTrauma", "Horas desde o trauma (decide o ácido tranexâmico)", "number"], ["tempoTransporteMin", "Tempo estimado de transporte (min)", "number"], ["alturaCm", "Altura (cm) — refina o peso ideal", "number"],
   ["glicemia", "Glicemia capilar (mg/dL)", "number"], ["feitoAntes", "O que já foi feito (volumes, remédios e horários)", "text"], ["dispositivos", "Dispositivos (acessos, sondas, tala, colar)", "text"]];
 const VZN_FLAGS = [["iot", "Já está intubado"], ["quedaGlasgow", "Glasgow caiu ≥ 2 pontos"], ["naoProtege", "Não protege a via aérea (vômito, secreção, ronco)"]];
 
@@ -70,7 +69,7 @@ function vznLigarAnexar() {
 function vznCarregarTexto(texto) {
   if (!String(texto || "").trim()) { VZN.status = "Nenhum texto encontrado."; telaVagaZeroPlano(); return; }
   VZN.texto = texto;
-  VZN.campos = vzcExtrair(texto).campos;
+  VZN.campos = vzcEssenciais(vzcExtrair(texto).campos, texto);
   VZN.etapa = "conferir"; VZN.status = ""; VZN.plano = null;
   telaVagaZeroPlano(); window.scrollTo(0, 0);
 }
@@ -97,27 +96,24 @@ function vznChecagens() {
   const caso = vzpMontarCaso(VZN.campos, VZN.extra);
   const out = [];
   if (caso.idadeCalculada) {
-    const ok = caso.idadeEscrita == null || Math.abs(caso.idadeCalculada.decimal - caso.idadeEscrita) <= 0.1;
+    const ok = caso.idadeEscrita == null || (Number.isInteger(caso.idadeEscrita) ? caso.idadeCalculada.anos === caso.idadeEscrita : Math.abs(caso.idadeCalculada.decimal - caso.idadeEscrita) <= 0.1);
     out.push([ok ? "ok" : "alarm", `Idade calculada pelo nascimento (na data ${caso.dataRef || "de hoje"}): ${caso.idadeCalculada.texto}${caso.idadeEscrita != null ? ok ? " — confere com a escrita" : ` — DIFERENTE da escrita (${vznValorTexto(VZN.campos.idade)})` : ""}.`]);
-  } else out.push(["alarm", "Sem data de nascimento: a idade usada será a escrita (conferir)."]);
+  }
   for (const a of caso.pesos.alertas) out.push([caso.pesos.real ? "warn" : "alarm", a]);
   if (caso.pesos.real && caso.pesos.ideal) out.push(["info", `Peso real ${vzpN(caso.pesos.real)} kg · ideal ≈ ${vzpN(caso.pesos.ideal)} kg · ajustado ≈ ${vzpN(caso.pesos.ajustado)} kg${caso.pesos.obeso ? " (obesidade: cada remédio usa o peso indicado na tabela)" : ""}.`]);
-  const faltam = ["peso", "pas", "fc", "glasgow", "spo2"].filter(k => !VZN.campos[k]);
-  if (faltam.length) out.push(["alarm", `Faltam dados essenciais: ${faltam.map(k => ({ peso: "peso", pas: "PA", fc: "FC", glasgow: "Glasgow", spo2: "SpO₂" })[k]).join(", ")}. Preencha antes de gerar o plano.`]);
+  const faltam = ["idade", "peso", "pas", "fc", "glasgow", "spo2"].filter(k => !VZN.campos[k] && !(k === "idade" && VZN.campos.nascimento));
+  if (faltam.length) out.push(["alarm", `Faltam dados essenciais: ${faltam.map(k => ({ idade: "idade", peso: "peso", pas: "PA", fc: "FC", glasgow: "Glasgow", spo2: "SpO₂" })[k]).join(", ")}. Preencha se tiver — o plano sai mesmo assim, avisando o que não pôde ser calculado.`]);
   return out;
 }
 function vznConferirHTML() {
-  const msgs = Array.isArray(VZN.campos.mensagens && VZN.campos.mensagens.valor) ? VZN.campos.mensagens.valor : [];
-  const n = Object.values(VZN.campos).length;
-  return `<section class="card vzn-legenda"><b>Confira antes de gerar o plano.</b> ${n} campos lidos.
+  return `<section class="card vzn-legenda"><b>Confira antes de gerar o plano.</b> Só o essencial: nome, idade, sinais vitais, peso, medicações, comorbidades e história.
       <span class="vzn-chips"><span class="vzn-chip vzn-ok">✓ lido com certeza</span><span class="vzn-chip vzn-warn">? provável — conferir</span><span class="vzn-chip vzn-alarm">✗ não encontrado</span></span>
       <p class="muted">Nada é inventado: o que não foi lido fica em branco. Corrija direto no campo.</p></section>
     <section class="card" id="vzn-checagens">${vznChecagens().map(([c, t]) => `<p class="vzn-check vzn-${c}">${esc(t)}</p>`).join("")}</section>
-    ${VZN_GRUPOS.map(([g, campos]) => `<section class="card vzn-grupo"><h3>${g}</h3><div class="vzn-grade">${campos.map(([k, r, t]) => vznCampoHTML(k, r, t)).join("")}</div>
-      ${g === "Regulação" && msgs.length ? `<div class="vzn-msgs"><b>Mensagens da regulação</b>${msgs.map(m => `<p><small>${esc(m.data)} ${esc(m.hora)} · ${esc(m.autor)}</small><br>${esc(m.texto)}</p>`).join("")}</div>` : ""}</section>`).join("")}
-    <section class="card vzn-grupo"><h3>Complementos (não estão na ficha)</h3>
+    ${VZN_GRUPOS.map(([g, campos]) => `<section class="card vzn-grupo"><h3>${g}</h3><div class="vzn-grade">${campos.map(([k, r, t]) => vznCampoHTML(k, r, t)).join("")}</div></section>`).join("")}
+    <details class="card vzn-grupo"><summary><b>Complementos opcionais</b> (tempo de transporte, hora do trauma, alergias, glicemia…)</summary>
       <div class="vzn-grade">${VZN_EXTRAS.map(([k, r, t]) => `<div class="vzn-campo"><label for="vzn-x-${k}">${esc(r)}</label><input id="vzn-x-${k}" data-x="${k}" type="${t === "number" ? "number" : "text"}" inputmode="${t === "number" ? "decimal" : "text"}" value="${esc(VZN.extra[k] ?? "")}"></div>`).join("")}</div>
-      <div class="vzn-flags">${VZN_FLAGS.map(([k, r]) => `<label><input type="checkbox" data-xf="${k}" ${VZN.extra[k] ? "checked" : ""}> ${esc(r)}</label>`).join("")}</div></section>
+      <div class="vzn-flags">${VZN_FLAGS.map(([k, r]) => `<label><input type="checkbox" data-xf="${k}" ${VZN.extra[k] ? "checked" : ""}> ${esc(r)}</label>`).join("")}</div></details>
     <details class="card vzn-bruto"><summary>Texto extraído da ficha (bruto)</summary>
       <textarea id="vzn-bruto" rows="14">${esc(VZN.texto)}</textarea>
       <button class="seg" id="vzn-reler">Reler este texto (descarta as correções feitas acima)</button></details>
@@ -134,7 +130,9 @@ function vznLigarConferir() {
   document.querySelectorAll("[data-xf]").forEach(el => el.onchange = () => { VZN.extra[el.dataset.xf] = el.checked; });
   document.getElementById("vzn-reler").onclick = () => vznCarregarTexto(document.getElementById("vzn-bruto").value);
   document.getElementById("vzn-voltar").onclick = () => { VZN.etapa = "anexar"; telaVagaZeroPlano(); };
-  document.getElementById("vzn-gerar").onclick = () => { VZN.plano = vzpGerarPlano(VZN.campos, vznExtras()); VZN.etapa = "plano"; VZN.aba = "resumo"; telaVagaZeroPlano(); window.scrollTo(0, 0); };
+  document.getElementById("vzn-gerar").onclick = () => {
+    const al = String(VZN.extra.alergias || "").trim();
+    if (al && !/^(nega|nao|não|nenhuma?)$/i.test(al)) { VZN.campos.alergiaMed = { valor: "SIM", conf: "certo", editado: true }; VZN.campos.alergiaQual = { valor: al, conf: "certo", editado: true }; } VZN.plano = vzpGerarPlano(VZN.campos, vznExtras()); VZN.etapa = "plano"; VZN.aba = "resumo"; telaVagaZeroPlano(); window.scrollTo(0, 0); };
 }
 function vznAtualizarChecagens() { const el = document.getElementById("vzn-checagens"); if (el) el.innerHTML = vznChecagens().map(([c, t]) => `<p class="vzn-check vzn-${c}">${esc(t)}</p>`).join(""); }
 function vznExtras() { const x = { ...VZN.extra }; for (const k of ["horasDesdeTrauma", "tempoTransporteMin", "alturaCm", "glicemia"]) x[k] = x[k] === "" || x[k] == null ? null : Number(String(x[k]).replace(",", ".")); return x; }

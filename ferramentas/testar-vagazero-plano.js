@@ -5,7 +5,7 @@ const fs = require("fs");
 const path = require("path");
 const raiz = path.join(__dirname, "..");
 const { VZT_MEDICAMENTOS } = require(path.join(raiz, "js/vagazero/tabela-medicamentos.js"));
-const { vzcExtrair, vzcIdade, vzcCorrigir } = require(path.join(raiz, "js/vagazero/ficha-core.js"));
+const { vzcExtrair, vzcEssenciais, vzcIdade, vzcCorrigir } = require(path.join(raiz, "js/vagazero/ficha-core.js"));
 const { vzpGerarPlano, vzpDose, vzpSBAR, vzpPesos } = require(path.join(raiz, "js/vagazero/plano.js"));
 
 let ok = 0, falhas = 0;
@@ -106,11 +106,43 @@ t("adulto: adrenalina PCR 1 mg fixo", vzpDose("adrenalina", "pcr", adulto).dose 
 const alerg = { ...adulto, alergias: ["dipirona"] };
 t("alergia bloqueia", vzpDose("dipirona", "analgesia", alerg).bloqueios.length > 0);
 const semPeso = { idadeAnos: 5, pesos: vzpPesos({ idadeAnos: 5, pesoReal: null }), alergias: [], medsTexto: "" };
-t("sem peso: bloqueia cálculo", vzpDose("midazolam", "convulsao", semPeso).bloqueios.some(b => /peso/i.test(b)));
+t("sem peso: não calcula e pede o peso", vzpDose("midazolam", "convulsao", semPeso).semPeso && vzpDose("midazolam", "convulsao", semPeso).dose === undefined);
 const crianca = { idadeAnos: 4, pesos: vzpPesos({ idadeAnos: 4, pesoReal: 16 }), alergias: [], medsTexto: "" };
 t("criança 16 kg: adrenalina PCR 0,16 mg", Math.abs(vzpDose("adrenalina", "pcr", crianca).dose - 0.16) < 1e-9);
 const p3h = vzpGerarPlano(c, { horasDesdeTrauma: 5 });
 t("TXA bloqueado após 3 h", p3h.meds.naoUsar.some(d => d.id === "acido_tranexamico:trauma"));
+
+/* ---------- 5. caso clínico (sepse, cirrose, enfisema) — só o essencial ---------- */
+const txtC = fs.readFileSync(path.join(__dirname, "amostras/ficha-clinica-ficticia.txt"), "utf8");
+const E = vzcEssenciais(vzcExtrair(txtC).campos, txtC);
+t("essenciais: só nome, idade, sexo, SV, peso, medicações, comorbidades e história", Object.keys(E).every(k => ["nome", "nascimento", "idade", "sexo", "peso", "pas", "pad", "fc", "fr", "glasgow", "spo2", "spo2Condicao", "temp", "medicacoes", "comorbidades", "historico", "data", "dataImpressao", "mensagens", "alergiaMed", "alergiaQual"].includes(k)), Object.keys(E).join(","));
+t("medicações tiradas do MUC da história", /furosemida, espironolactona/.test(E.medicacoes && E.medicacoes.valor));
+t("comorbidades tiradas da história", /enfisema pulmonar, cirrose hepática, câncer de próstata, metástase em coluna lombar/.test(E.comorbidades && E.comorbidades.valor), E.comorbidades && E.comorbidades.valor);
+t("SpO₂ 85% em ar ambiente", E.spo2.valor === 85 && /ambiente/.test(E.spo2Condicao.valor));
+const pc = vzpGerarPlano(E, {});
+t("choque séptico", pc.grav.choque && /SÉPTICO/.test(pc.grav.choque.grau));
+t("foco: peritonite bacteriana espontânea lembrada (cirrose + ascite)", /peritonite bacteriana/.test(pc.grav.choque.causa));
+t("insuficiência respiratória", pc.grav.resp && /INSUFICIÊNCIA/.test(pc.grav.resp.grau));
+t("volume em alíquota de 500 mL (ascite/anasarca)", pc.meds.naoSair.some(d => d.id === "sf09:cauteloso" && d.volume === 500));
+t("noradrenalina 26,3 mL/h (70 kg)", pc.meds.naoSair.some(d => d.id === "noradrenalina:infusao" && d.mlh === 26.3));
+t("ceftriaxona já dada: não repetir", pc.meds.terMao.some(d => d.id === "ceftriaxona:sepse" && /não repetir/.test(d.porque)));
+t("hidrocortisona à mão", pc.meds.terMao.some(d => d.id === "hidrocortisona:choque"));
+t("kit SRI no 'não sair sem' (insuficiência respiratória)", pc.meds.naoSair.some(d => d.id === "cetamina:sri"));
+t("dipirona bloqueada (choque com febre)", pc.meds.naoUsar.some(d => /Dipirona/.test(d.nome)));
+t("alertas cirrose, DPOC, câncer, diuréticos", ["Cirrose", "DPOC", "Câncer", "Espironolactona"].every(x => pc.alertas.some(a => a.titulo.includes(x))));
+t("meta SpO₂ 88–92% (enfisema)", pc.monitor.metas.some(([a, b]) => a === "SpO₂" && /88–92/.test(b)));
+t("complicação hemorragia digestiva (cirrose)", pc.complicacoes.some(c => /Hemorragia digestiva/.test(c.titulo)));
+const sc = vzpSBAR(pc.caso, pc.grav, pc.meds, {}, [], true);
+t("SBAR sem campos vazios ('não informado')", !/não informad[oa]/.test(sc.completa));
+t("SBAR com pendências da sepse", /hemoculturas/.test(sc.completa));
+/* só a história colada, sem tabela */
+const soHist = txtC.slice(txtC.indexOf("PACIENTE COM"));
+const E2 = vzcEssenciais(vzcExtrair(soHist).campos, soHist);
+t("texto solto vira história clínica", E2.historico && /ENFISEMA/.test(E2.historico.valor));
+const p2 = vzpGerarPlano(E2, {});
+t("choque descrito só no texto é reconhecido", p2.grav.choque && /descrito/.test(p2.grav.choque.grau));
+t("sem peso: remédio fica na lista pedindo o peso (não vai para 'não usar')", p2.meds.naoSair.some(d => d.semPeso) && !p2.meds.naoUsar.some(d => d.semPeso));
+t("pede PA em números", p2.inconsistencias.some(i => /sem PA em números/.test(i.texto)));
 
 console.log(`Vaga Zero — plano de transporte: ${ok} verificações ok, ${falhas} falha(s). Tabela: ${VZT_MEDICAMENTOS.length} medicamentos, ${VZT_MEDICAMENTOS.reduce((n, m) => n + m.usos.length, 0)} usos.`);
 process.exit(falhas ? 1 : 0);

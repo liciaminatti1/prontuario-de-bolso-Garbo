@@ -25,7 +25,13 @@ const VZT_MEDICAMENTOS = [
       via: "IV ou IO", velocidade: "Em 5–20 min (seringa/pressurizador); reavaliar após cada bolus",
       repetir: "Até 2 bolus (40 mL/kg) e reavaliar; no trauma, após 1–2 bolus sem resposta = sangue (concentrado de hemácias) e controle do sangramento",
       observacoes: "No TCE prefira SF 0,9% (o Ringer lactato é levemente hipotônico). Peso ideal no obeso: o volume circulante acompanha a massa magra.",
-      fonte: "ATLS 10ª ed. (ACS, 2018) — cap. 3 e 10; PALS (AHA, 2020) — choque" }],
+      fonte: "ATLS 10ª ed. (ACS, 2018) — cap. 3 e 10; PALS (AHA, 2020) — choque" },
+      { id: "cauteloso", indicacao: "Choque com risco de sobrecarga (cirrose com ascite/anasarca, insuficiência cardíaca, doença renal, crepitações) — alíquota menor", tipo: "volume", peso: "ideal",
+        ped: { porKg: 10, unidade: "mL" }, adulto: { fixa: 500, unidade: "mL" }, max: 500,
+        via: "IV ou IO", velocidade: "Em 15–30 min; reavaliar crepitações, SpO₂ e PA após cada alíquota",
+        repetir: "Repetir só se melhorar a perfusão sem piorar a respiração; se não responder → noradrenalina (não insistir em volume)",
+        observacoes: "Na sepse do adulto a meta usual é até 30 mL/kg em 3 h, mas com ascite/anasarca/crepitações o volume é dado em alíquotas e o vasopressor entra cedo.",
+        fonte: "Surviving Sepsis Campaign — adultos (2021); PALS (AHA, 2020) — choque com cardiopatia; EASL — cirrose descompensada (2018)" }],
     contraindicacoes: ["Sinais de sobrecarga (crepitações, hepatomegalia, piora da SpO₂) — parar o bolus"], interacoes: [] },
 
   { id: "rl", nome: "Ringer lactato", classe: "Cristaloide", alergias: [],
@@ -286,6 +292,26 @@ const VZT_MEDICAMENTOS = [
       fonte: "ACS TQIP — Best Practices in Orthopaedic Trauma (2015); IDSA/ASHP/SIS profilaxia (2013)" }],
     contraindicacoes: ["Anafilaxia a betalactâmico"], interacoes: [] },
 
+  { id: "ceftriaxona", nome: "Ceftriaxona", classe: "Antibiótico", alergias: ["ceftriaxona", "cefalosporina", "penicilina"],
+    apresentacao: { rotulo: "Frasco-ampola 1 g (pó)", conc: null },
+    usos: [{ id: "sepse", indicacao: "Sepse/choque séptico de origem comunitária (empírico) — na 1ª hora", tipo: "bolus", peso: "real",
+      ped: { porKg: 50, faixa: [50, 100], unidade: "mg" }, adulto: { fixa: 2000, unidade: "mg" }, max: 2000,
+      preparo: { texto: "Reconstituir 1 g em 10 mL de AD (100 mg/mL); IV em 30 min diluída em 50–100 mL de SF", concFinal: 100 },
+      via: "IV", velocidade: "Em 30 min (diluída)", repetir: "A cada 24 h (12/12 h se meningite: 100 mg/kg/dia em pediatria, 2 g 12/12 h no adulto)",
+      observacoes: "Escolha do antibiótico conforme foco e protocolo local. Se já recebeu na origem, anotar a hora e NÃO repetir no transporte.",
+      fonte: "Surviving Sepsis Campaign — adultos (2021) e pediatria (2020); bula Rocefin (Anvisa); Harriet Lane (2023)" }],
+    contraindicacoes: ["Anafilaxia a betalactâmico", "Neonato com hiperbilirrubinemia ou em uso de cálcio IV"], interacoes: [] },
+
+  { id: "hidrocortisona", nome: "Hidrocortisona", classe: "Corticoide", alergias: ["hidrocortisona"],
+    apresentacao: { rotulo: "Frasco-ampola 100 mg ou 500 mg (pó)", conc: null },
+    usos: [{ id: "choque", indicacao: "Choque séptico que segue precisando de noradrenalina (refratário)", tipo: "bolus", peso: "real",
+      ped: { porKg: 1, unidade: "mg" }, adulto: { fixa: 50, unidade: "mg" }, max: 50,
+      preparo: { texto: "Reconstituir 100 mg em 2 mL do diluente (50 mg/mL)", concFinal: 50 },
+      via: "IV", velocidade: "Em 1–2 min", repetir: "A cada 6 h (adulto 200 mg/dia; pediatria até 50–100 mg/m²/dia)",
+      observacoes: "Também na insuficiência adrenal conhecida (uso crônico de corticoide).",
+      fonte: "Surviving Sepsis Campaign — adultos (2021) e pediatria (2020)" }],
+    contraindicacoes: [], interacoes: [] },
+
   { id: "glicose10", nome: "Glicose 10%", classe: "Correção de hipoglicemia", alergias: [],
     apresentacao: { rotulo: "Preparar: 20 mL glicose 50% + 80 mL AD = 100 mL de glicose 10%", conc: 0.1, unidadeConc: "g/mL" },
     usos: [{ id: "hipoglicemia", indicacao: "Glicemia < 60 mg/dL (TCE: manter 80–180)", tipo: "volume", peso: "ideal",
@@ -337,6 +363,12 @@ const VZT_MEDS_CRONICOS = [
   { chaves: ["aas", "clopidogrel", "ticagrelor"], nome: "Antiagregante", alertas: ["Aumenta sangramento no trauma — informar o destino."], fonte: "ATLS 10ª ed. (2018)" },
   { chaves: ["insulina", "glibenclamida", "gliclazida"], nome: "Hipoglicemiante", alertas: ["Risco de hipoglicemia no jejum do transporte — glicemia a cada 30–60 min."], fonte: "ISPAD (2022)" },
   { chaves: ["valproato", "acido valproico", "depakene", "depakote"], nome: "Valproato", alertas: ["Hiperamonemia e plaquetopenia; interage com fenitoína/fenobarbital."], fonte: "Bula Depakene (Anvisa)" },
+  { chaves: ["furosemida", "hidroclorotiazida", "bumetanida"], nome: "Diurético de alça/tiazídico", alertas: [
+    "Contribui para hipovolemia e hipotensão no choque — não dar durante o transporte.",
+    "Hipopotassemia/hiponatremia: pedir eletrólitos no destino; arritmia se K baixo."], fonte: "Bula Lasix (Anvisa); EASL — cirrose descompensada (2018)" },
+  { chaves: ["espironolactona"], nome: "Espironolactona", alertas: [
+    "Hiperpotassemia (sobretudo com lesão renal da sepse/choque) — monitor cardíaco; pedir potássio no destino.",
+    "Suspender enquanto houver hipotensão/lesão renal."], fonte: "Bula Aldactone (Anvisa); EASL (2018)" },
   { chaves: ["betabloqueador", "propranolol", "atenolol", "metoprolol", "carvedilol"], nome: "Betabloqueador", alertas: ["Mascara a taquicardia do choque — FC normal não exclui choque."], fonte: "ATLS 10ª ed. (2018)" }
 ];
 

@@ -82,7 +82,9 @@ function vzpDose(medId, usoId, ctx, opcoes = {}) {
   if (alergia) r.bloqueios.push(`ALERGIA registrada: "${alergia}" — NÃO administrar ${med.nome}.`);
   for (const ci of opcoes.contraindicacoesAtivas || []) r.bloqueios.push(ci);
   for (const it of med.interacoes || []) { const hit = it.chaves.filter(k => (ctx.medsTexto || "").includes(vzcNorm(k))); if (hit.length) r.alertas.push(`Interação (${hit.join(", ")}): ${it.alerta}`); }
-  if (!(P > 0)) { r.bloqueios.push("Sem peso: preencha o peso para calcular."); return r; }
+  const fixaAdulto = adulto && uso.tipo !== "infusao" && regra && regra.fixa != null;
+  if (!(P > 0) && !fixaAdulto) { r.semPeso = true; r.resumo = "PREENCHA O PESO para calcular a dose"; r.pesoTexto = "peso não informado"; return r; }
+  if (!(P > 0)) r.pesoTexto = "dose fixa de adulto (peso não informado)";
 
   if (uso.tipo === "infusao") {
     const un = regra.unidade; /* mcg/kg/min | mg/kg/h | mcg/kg/h */
@@ -190,7 +192,16 @@ function vzpMontarCaso(campos, extra = {}) {
     ferimento: has(/ferimento|corte|lacera|sutura|exposicao de tecido/), sangramento: has(/sangra|hemorrag|hematoma|hemostasia/),
     semTC: has(/(tc|tomografia)[^|]{0,60}(nao|sem)|nao (realizad|dispo)[^|]{0,60}(tc|tomografia)|necessidade de tc/),
     rxInstabilidade: /instabilidade/.test(vzpTxt(v("raioX"))) || has(/(raio|rx\b)[^|]{0,60}instabilidade/), convulsao: has(/convuls|crise epilet|estado de mal/), epilepsia: has(/epilep/) || /carbamazepina|valpro|fenitoina|fenobarbital|levetiracetam|lamotrigina/.test(caso.medsTexto),
-    vomito: has(/vomit|emese/), agitacao: has(/agita|agressiv|inquiet/), dor: has(/dor|fratura|ferimento|trauma|atropel/),
+    vomito: has(/vomit|emese/), agitacao: has(/agita|agressiv|inquiet/), dor: has(/\bdor(es)?\b(?! a palpacao)|algia\b|fratura|ferimento|trauma|atropel/) && !/^\W*(sem|nega) (facies de )?dor/.test(t),
+    sepse: has(/seps|septic|choque septico|foco infeccioso|infeccao|pneumonia|celulite|erisipela|peritonite|pielonefrite|flogistic|abscesso|meningite/),
+    focoPele: has(/flogistic|celulite|erisipela|eritema|abscesso/), focoAbdome: has(/peritonite|ascite|abdome agudo|colangite/), focoPulmao: has(/pneumonia|crepita|condensa|secrecao purulenta/), focoUrina: has(/pielonefr|infeccao urinaria|\bitu\b/),
+    cirrose: /cirrose|hepatopat/.test(caso.comorbTexto + t), dpoc: /enfisema|dpoc|doenca pulmonar obstrutiva|bronquite cronica/.test(caso.comorbTexto + t),
+    cancer: /\b(ca|cancer|neoplasia|carcinoma|tumor)\b/.test(caso.comorbTexto + " " + t), metastase: /metasta/.test(caso.comorbTexto + t), metastaseColuna: /metasta[^|.]{0,40}coluna|coluna[^|.]{0,30}metasta/.test(t),
+    ascite: has(/ascit|anasarc|piparote/), anasarca: has(/anasarc|edema 4\+/), crepitacao: has(/crepita/), sopro: has(/sopro/),
+    esforcoResp: has(/esforco respiratorio|desconforto respiratorio|tiragem|uso de musculatura acessoria|dispneia intensa|insuficiencia respiratoria/),
+    hipotensoTexto: has(/hipotens|choque|instabilidade hemodinamica|instavel hemodinamic|pa inaudivel/), taquiTexto: has(/taquicard/),
+    rebaixadoTexto: has(/rebaixamento|sonolent|torporos|coma\b|\bmen\b|confus|desorientad/), transfusoes: has(/transfus|hemoconcentrado|concentrado de hemacias|plaquetas/),
+    ceftriaxonaDada: has(/ceftriax/), atbNome: (t.match(/\b(ceftriaxon\w*|cefalotina|cefazolina|cefepim\w*|piperacilina\w*|meropenem|ciprofloxacin\w*|amoxicilina\w*|azitromicina|clindamicina|vancomicina|oxacilina)\b/) || [])[1] || null,
     down: /down|trissomia/.test(caso.comorbTexto + t), autismo: /autis|tea\b|espectro autista/.test(caso.comorbTexto + t), obesidade: /obesi/.test(caso.comorbTexto) || caso.pesos.obeso,
     cardiopatia: /cardiopat|cia\b|civ\b|davsa|insuficiencia cardiaca|sopro/.test(caso.comorbTexto), asma: /asma|bronquite/.test(caso.comorbTexto),
     iot: !!extra.iot || has(/intubad|\biot\b|tubo orotraqueal|tot\b/), atb: has(/\batb\b|antibiotic|cefalotina|cefazolina|ceftriaxona/),
@@ -207,18 +218,30 @@ function vzpGravidade(caso) {
     const indice = sv.fc ? sv.fc / sv.pas : null;
     const siLim = idadeAnos == null ? 0.9 : idadeAnos < 7 ? 1.2 : idadeAnos < 13 ? 1.0 : 0.9;
     const taqui = sv.fc && sv.fc > ref.fc[1];
-    if (sv.pas < ref.pasMin) g.choque = { grau: "Choque DESCOMPENSADO (hipotensivo)", criterio: `PAS ${sv.pas} mmHg < ${ref.pasMin} mmHg (limite de hipotensão para ${ref.faixa}, PALS)${taqui ? ` + FC ${sv.fc} bpm acima do normal (${ref.fc[0]}–${ref.fc[1]})` : ""}${indice ? `; índice de choque ${vzpN(indice, 2)} (> ${vzpN(siLim, 1)} = alterado${caso.adulto ? "" : ", SIPA"})` : ""}`, nivel: 3 };
+    if (sv.pas < ref.pasMin) g.choque = { grau: "Choque DESCOMPENSADO (hipotensivo)", criterio: `PAS ${sv.pas} mmHg < ${ref.pasMin} mmHg (limite de hipotensão para ${ref.faixa}, ${caso.adulto ? "ATLS/SSC" : "PALS"})${taqui ? ` + FC ${sv.fc} bpm acima do normal (${ref.fc[0]}–${ref.fc[1]})` : ""}${indice ? `; índice de choque ${vzpN(indice, 2)} (> ${vzpN(siLim, 1)} = alterado${caso.adulto ? "" : ", SIPA"})` : ""}`, nivel: 3 };
     else if (taqui && indice && indice > siLim) g.choque = { grau: "Choque COMPENSADO provável", criterio: `PA preservada (${sv.pas} mmHg), mas FC ${sv.fc} bpm acima do normal e índice de choque ${vzpN(indice, 2)} > ${vzpN(siLim, 1)}`, nivel: 2 };
-    if (g.choque && caso.flags.trauma) g.choque.causa = "No trauma, presumir HEMORRÁGICO até prova em contrário (sangramento externo, pelve, abdome, tórax, ossos longos)";
+  }
+  const f = caso.flags;
+  if (!g.choque && f.hipotensoTexto && !(sv.pas && ref && sv.pas >= ref.pasMin)) g.choque = { grau: "CHOQUE (descrito na história)", criterio: `A história descreve ${/instabilidade/.test(caso.texto) ? "instabilidade hemodinâmica" : "hipotensão"}${f.taquiTexto ? " e taquicardia" : ""}, mas a PA não está em números — AFERIR antes de sair`, nivel: 3 };
+  if (g.choque) {
+    if (f.trauma) g.choque.causa = "No trauma, presumir HEMORRÁGICO até prova em contrário (sangramento externo, pelve, abdome, tórax, ossos longos)";
+    else if (f.sepse) {
+      const focos = [f.focoPele && "pele/partes moles (sinais flogísticos)", f.focoAbdome && (f.cirrose && f.ascite ? "abdome — peritonite bacteriana espontânea (cirrose com ascite)" : "abdome"), f.focoPulmao && "pulmão (crepitações)", f.focoUrina && "urinário"].filter(Boolean);
+      g.choque.grau = g.choque.grau.replace(/^Choque|^CHOQUE/, "CHOQUE SÉPTICO");
+      g.choque.causa = `Choque séptico provável${focos.length ? ` — focos possíveis: ${focos.join("; ")}` : " — foco não definido"}${f.cirrose ? ". Cirrose: reserva baixa, coagulopatia e risco de sangramento" : ""}`;
+    }
   }
   if (sv.glasgow) {
     const gl = sv.glasgow;
     const cls = gl <= 8 ? ["TCE GRAVE", 3] : gl <= 12 ? ["TCE MODERADO", 2] : gl <= 14 ? ["TCE leve (Glasgow < 15)", 1] : null;
     if (cls && (caso.flags.tce || caso.flags.trauma)) g.tce = { grau: cls[0], criterio: `Glasgow ${gl} (${gl <= 8 ? "≤ 8" : gl <= 12 ? "9–12" : "13–14"}) após trauma${caso.flags.semTC ? "; SEM tomografia — lesão intracraniana não descartada" : ""}`, nivel: cls[1] };
     else if (cls) g.tce = { grau: `Rebaixamento de consciência (Glasgow ${gl})`, criterio: "sem trauma descrito", nivel: cls[1] };
-    if (g.tce && g.choque) g.tce.criterio += ". Hipotensão + TCE: cada episódio de PAS baixa aumenta a lesão cerebral secundária (mortalidade ~2×)";
+    if (g.tce && g.choque && (caso.flags.tce || caso.flags.trauma)) g.tce.criterio += ". Hipotensão + TCE: cada episódio de PAS baixa aumenta a lesão cerebral secundária (mortalidade ~2×)";
   }
-  if (sv.spo2 && sv.spo2 < 92) g.resp = { grau: "Hipoxemia", criterio: `SpO₂ ${sv.spo2}%`, nivel: sv.spo2 < 88 ? 3 : 2 };
+  const aa = caso.campos.spo2Condicao && /ambiente|aa/i.test(caso.campos.spo2Condicao.valor);
+  if (sv.spo2 && sv.spo2 < 92) g.resp = { grau: caso.flags.esforcoResp ? "INSUFICIÊNCIA RESPIRATÓRIA" : "Hipoxemia", criterio: `SpO₂ ${sv.spo2}%${aa ? " em ar ambiente" : ""}${caso.flags.esforcoResp ? " com esforço respiratório" : ""}${caso.flags.dpoc ? " (DPOC/enfisema: alvo 88–92%)" : ""}`, nivel: sv.spo2 < 88 || caso.flags.esforcoResp ? 3 : 2 };
+  else if (caso.flags.esforcoResp) g.resp = { grau: "Desconforto respiratório", criterio: "esforço respiratório descrito na história", nivel: 2 };
+  if (caso.flags.rebaixadoTexto && !g.tce && !sv.glasgow) g.itens.push("Alteração de consciência descrita (sem Glasgow numérico) — aferir Glasgow");
   if (ref && sv.fr && sv.fr > ref.fr[1]) g.itens.push(`FR ${sv.fr} irpm acima do normal para ${ref.faixa} (${ref.fr[0]}–${ref.fr[1]})`);
   if (sv.temp && sv.temp >= 38) g.itens.push(`Febre ${vzpN(sv.temp)} °C`); if (sv.temp && sv.temp < 35) g.itens.push(`Hipotermia ${vzpN(sv.temp)} °C — piora coagulopatia no trauma`);
   const max = Math.max(0, ...[g.choque, g.tce, g.resp].filter(Boolean).map(x => x.nivel));
@@ -237,7 +260,8 @@ function vzpInconsistencias(caso, grav) {
   if (sp && spTab && /mascara|venturi|cateter|l\/min/i.test(sp) && v("spo2Condicao")) out.push({ nivel: "medio", texto: `SpO₂ da tabela: ${spTab}% em AR AMBIENTE (AA) × exame físico: SAT ${sp}${v("suporteO2") ? ` × suporte em uso: ${v("suporteO2")}` : ""}. Os registros não batem — considerar que a paciente DEPENDE de O₂ (não retirar no transporte) e reconferir a SpO₂ em ar ambiente só se seguro.` });
   else if (sp && v("suporteO2") && /ar ambiente|aa\b/i.test(sp) && !/nao|nenhum/i.test(v("suporteO2"))) out.push({ nivel: "medio", texto: `Exame físico diz ar ambiente, mas "suporte de oxigenação em uso: ${v("suporteO2")}".` });
   if (caso.flags.rxInstabilidade) out.push({ nivel: "alto", texto: `Raio-X: "${v("raioX") || "não realizado por instabilidade"}" — a própria ficha reconhece INSTABILIDADE HEMODINÂMICA. Pendências de imagem (TC de crânio, RX de membro/coluna/tórax/pelve) devem ir na passagem de caso.` });
-  if (caso.idadeCalculada && caso.idadeEscrita != null && Math.abs(caso.idadeCalculada.decimal - caso.idadeEscrita) > 0.1) out.push({ nivel: "medio", texto: `Idade escrita (${v("idade")}) diferente da calculada pelo nascimento ${v("nascimento")} na data ${caso.dataRef} (${caso.idadeCalculada.texto}). Conferir — muda dose e tamanho de material.` });
+  const soAnos = caso.idadeEscrita != null && Number.isInteger(caso.idadeEscrita);
+  if (caso.idadeCalculada && caso.idadeEscrita != null && (soAnos ? caso.idadeCalculada.anos !== caso.idadeEscrita : Math.abs(caso.idadeCalculada.decimal - caso.idadeEscrita) > 0.1)) out.push({ nivel: "medio", texto: `Idade escrita (${v("idade")}) diferente da calculada pelo nascimento ${v("nascimento")} ${caso.dataRef ? ` na data ${caso.dataRef}` : " (calculada para hoje)"} (${caso.idadeCalculada.texto}). Conferir — muda dose e tamanho de material.` });
   if (!caso.idadeCalculada && !caso.idadeEscrita) out.push({ nivel: "alto", texto: "Idade não encontrada: doses, tubo e metas dependem dela." });
   for (const a of caso.pesos.alertas) out.push({ nivel: caso.pesos.real ? "medio" : "alto", texto: a });
   if (v("alergiaMed") === "SIM" && !v("alergiaQual")) out.push({ nivel: "alto", texto: "Alergia a medicamento marcada SIM, mas sem dizer a qual — perguntar antes de administrar qualquer remédio." });
@@ -245,8 +269,13 @@ function vzpInconsistencias(caso, grav) {
   if (caso.sv.temp && caso.sv.temp >= 36 && caso.sv.temp < 37.5 && grav.choque && caso.flags.trauma) {/* ok */}
   if (caso.flags.atb && !/\d{1,2}[:h]\d{2}/.test(vzpTxt(v("conduta")))) out.push({ nivel: "baixo", texto: "Antibiótico de ataque citado sem nome/hora — perguntar qual e a que horas (para não repetir nem atrasar a próxima dose)." });
   if (/expansao volemica|volume|soro/.test(vzpTxt(v("conduta"))) && !/\d+\s*ml/.test(vzpTxt(v("conduta")))) out.push({ nivel: "baixo", texto: "Expansão volêmica citada sem volume nem horário — perguntar quanto já recebeu (decide se o próximo passo é sangue/vasopressor)." });
+  if (grav.choque && !caso.sv.pas) out.push({ nivel: "alto", texto: "Choque descrito sem PA em números: aferir PA e FC antes de sair (as metas e o vasopressor dependem disso)." });
+  const faltam = [!caso.sv.fc && "FC", !caso.sv.fr && "FR", !caso.sv.glasgow && "Glasgow", !caso.sv.spo2 && "SpO₂", !caso.sv.temp && "temperatura"].filter(Boolean);
+  if (faltam.length) out.push({ nivel: "medio", texto: `Sinais vitais não informados: ${faltam.join(", ")}.` });
+  if (caso.campos.spo2Condicao && /ambiente|aa/i.test(caso.campos.spo2Condicao.valor) && caso.sv.spo2 < 92 && /oxigen|o2|mascara|cateter/.test(caso.texto)) out.push({ nivel: "medio", texto: `SpO₂ ${caso.sv.spo2}% é em ar ambiente; a ficha cita oxigenoterapia, mas não diz a SpO₂ COM oxigênio. Medir antes de sair — decide a via aérea.` });
+  if (caso.flags.transfusoes) out.push({ nivel: "medio", texto: "Recebeu transfusões (hemácias/plaquetas): pedir hemograma e coagulograma recentes; risco de sangramento em punções e na IOT." });
   const sexoProv = c.sexo && c.sexo.conf === "provavel" && /^texto/.test(c.sexo.trecho || "");
-  if (sexoProv) out.push({ nivel: "baixo", texto: `Sexo deduzido pelo texto (${String(c.sexo.trecho).replace(/^texto /, "").trim()}) — o campo "Sexo" não foi lido. Conferir.` });
+  if (sexoProv) out.push({ nivel: "baixo", texto: `Sexo deduzido pelo texto (${String(c.sexo.trecho).replace(/^texto: /, "")}) — o campo "Sexo" não foi lido. Conferir.` });
   return out;
 }
 
@@ -273,6 +302,22 @@ function vzpAlertasComorb(caso) {
       "Em toda dose por kg, o teto é a dose de adulto.",
       "Via aérea: dessatura rápido → pré-oxigenar 3–5 min, cabeceira elevada/rampa, cânula nasal 15 L/min durante a laringoscopia (oxigenação apneica)."], fonte: "SOBA — Society for Obesity and Bariatric Anaesthesia (2021); Walls (2022)" });
   }
+  if (f.cirrose) out.push({ titulo: "Cirrose hepática", itens: [
+    "COAGULOPATIA e PLAQUETOPENIA: punções compressíveis, evitar via IM, cuidado com sangramento na IOT/sondagem; hemorragia digestiva (varizes) é complicação típica.",
+    f.ascite && f.sepse ? "Ascite + sepse: suspeitar de PERITONITE BACTERIANA ESPONTÂNEA (paracentese diagnóstica no destino)." : "Com ascite e febre/dor abdominal: pensar em peritonite bacteriana espontânea.",
+    "VOLUME em alíquotas pequenas (ascite/anasarca): vasopressor cedo. Albumina é preferida ao cristaloide em volume na cirrose (no destino).",
+    "ENCEFALOPATIA: rebaixamento pode ser hepático, séptico ou hipoglicêmico — glicemia sempre. Benzodiazepínicos e opioides em dose menor (metabolismo hepático lento).",
+    "Hipoglicemia e lesão renal (síndrome hepatorrenal) são comuns: glicemia a cada hora, controlar diurese."], fonte: "EASL — Clinical Practice Guidelines on decompensated cirrhosis (2018); Surviving Sepsis Campaign (2021)" });
+  if (f.dpoc) out.push({ titulo: "Enfisema / DPOC", itens: [
+    "ALVO de SpO₂ 88–92%: O₂ a mais pode causar retenção de CO₂ (sonolência, piora do nível). Preferir Venturi titulada a máscara com reservatório, salvo SpO₂ < 88%.",
+    "Ventilação (se intubar): volume corrente 6–8 mL/kg do peso predito, FR 10–12, tempo expiratório longo (relação I:E 1:3–1:4) — risco de auto-PEEP e hipotensão.",
+    "Pneumotórax ao ventilar com pressão (bolhas de enfisema): piora súbita da SpO₂ e da PA → descomprimir.",
+    "Broncodilatador inalatório (salbutamol + ipratrópio) se houver sibilância."], fonte: "GOLD (2024); BTS — Emergency oxygen guideline (2017)" });
+  if (f.cancer) out.push({ titulo: f.metastase ? "Câncer com metástase" : "Câncer", itens: [
+    "Antes de medidas invasivas (IOT, UTI), confirmar com paciente/família os OBJETIVOS DE CUIDADO e se há diretiva antecipada ou acompanhamento paliativo — registrar.",
+    f.metastaseColuna ? "Metástase na coluna: mobilizar em bloco (risco de fratura patológica/compressão medular); perguntar força e sensibilidade nas pernas antes de sair." : "Metástase óssea: mobilizar com cuidado (fratura patológica).",
+    "Risco de hipercalcemia (rebaixamento, desidratação) e de trombose; neutropenia se em quimioterapia (sepse grave)."], fonte: "ASCO/ESMO — cuidados paliativos integrados; MASCC — sepse no paciente oncológico" });
+  if (f.transfusoes) out.push({ titulo: "Transfusões recentes", itens: ["Plaquetas recentes sugerem plaquetopenia: evitar IM, comprimir punções; sangramento na IOT/sonda.", "Levar tipagem e resultados se houver; avisar o destino (pode precisar de hemocomponentes)."], fonte: "ATLS 10ª ed.; AABB" });
   if (f.cardiopatia) out.push({ titulo: "Cardiopatia", itens: ["Volume em alíquotas menores (10 mL/kg) com reavaliação de crepitação/hepatomegalia."], fonte: "PALS (AHA, 2020)" });
   if (f.asma) out.push({ titulo: "Asma", itens: ["Na IOT, preferir cetamina; ventilar com tempo expiratório longo."], fonte: "GINA (2024)" });
   for (const m of VZT_MEDS_CRONICOS) { const hit = m.chaves.filter(k => caso.medsTexto.includes(vzcNorm(k))); if (hit.length) out.push({ titulo: `${m.nome} (uso contínuo)`, itens: m.alertas, fonte: m.fonte }); }
@@ -296,8 +341,14 @@ function vzpViaAerea(caso, grav, extra = {}) {
   if (gl && gl <= 8) razoes.push(`Glasgow ${gl} ≤ 8`);
   if (extra.quedaGlasgow) razoes.push("Queda de ≥ 2 pontos no Glasgow");
   if (extra.naoProtege) razoes.push("Não protege a via aérea (vômito, secreção, ronco, sem tosse)");
-  if (caso.sv.spo2 && caso.sv.spo2 < 90 && f.o2) razoes.push(`SpO₂ ${caso.sv.spo2}% mesmo com O₂`);
-  if (gl && gl <= 12) considerar.push(`Glasgow ${gl}: sem indicação absoluta, mas é TCE moderado SEM TC — pode piorar no caminho`);
+  const aa = caso.campos.spo2Condicao && /ambiente|aa/i.test(caso.campos.spo2Condicao.valor);
+  if (caso.sv.spo2 && caso.sv.spo2 < 90 && f.o2 && !aa) razoes.push(`SpO₂ ${caso.sv.spo2}% mesmo com O₂`);
+  else if (caso.sv.spo2 && caso.sv.spo2 < 90) considerar.push(`SpO₂ ${caso.sv.spo2}% em ar ambiente: medir de novo COM O₂${f.dpoc ? " (alvo 88–92%)" : ""}; se continuar < 90% ou com esforço respiratório → via aérea definitiva antes de sair`);
+  if (f.esforcoResp) considerar.push("Esforço respiratório intenso: cansaço e parada respiratória podem acontecer no caminho" + (f.dpoc ? "; na DPOC, a VNI é opção só se consciente e colaborativo e o transporte comportar" : ""));
+  if (f.rebaixadoTexto && !gl) considerar.push("Alteração de consciência sem Glasgow em números: aferir");
+  if (f.ascite) considerar.push("Ascite volumosa: menos reserva respiratória e risco de aspiração — cabeceira elevada; se intubar, pré-oxigenar bem");
+  if (f.cancer && f.metastase) considerar.push("Câncer metastático: confirmar objetivos de cuidado com a família antes de intubar");
+  if (gl && gl <= 12) considerar.push(f.tce ? `Glasgow ${gl}: sem indicação absoluta, mas é TCE moderado${f.semTC ? " SEM TC" : ""} — pode piorar no caminho` : `Glasgow ${gl}: rebaixamento — vigiar proteção da via aérea`);
   if (grav.choque) considerar.push("Choque: a SRI pode precipitar PCR — se intubar, corrigir PA antes (volume, noradrenalina pronta), cetamina 1 mg/kg");
   const tempo = +extra.tempoTransporteMin || null;
   if (tempo && tempo >= 45 && (gl && gl <= 12 || grav.choque)) considerar.push(`Transporte longo (${tempo} min) com piora esperada — intubar na origem, em ambiente controlado, é mais seguro que na ambulância`);
@@ -342,23 +393,30 @@ function vzpMedicacoes(caso, grav, extra = {}) {
   const naoSair = [], terMao = [], naoUsar = [];
   const add = (lista, med, uso, porque, op = {}) => { const d = vzpDose(med, uso, ctx, op); if (!d) return; d.porque = porque; d.grupo = op.grupo || ""; (d.bloqueios.length ? naoUsar : lista).push(d); };
   /* volume / choque */
+  const sobrecarga = f.cirrose && f.ascite || f.anasarca || f.crepitacao || f.cardiopatia || /insuficiencia cardiaca|renal/.test(caso.comorbTexto);
   if (grav.choque) {
-    add(naoSair, f.tce ? "sf09" : "sf09", "bolus", `${grav.choque.grau}: bolus e reavaliar (PA, FC, TEC, consciência)`, { grupo: "Cristaloide em bolus" });
+    if (sobrecarga) add(naoSair, "sf09", "cauteloso", `${grav.choque.grau}: volume em ALÍQUOTAS (${[f.ascite && "ascite", f.anasarca && "anasarca", f.crepitacao && "crepitações", f.cardiopatia && "cardiopatia"].filter(Boolean).join(", ") || "risco de sobrecarga"}) — reavaliar após cada uma`, { grupo: "Cristaloide em bolus" });
+    else add(naoSair, "sf09", "bolus", `${grav.choque.grau}: bolus e reavaliar (PA, FC, TEC, consciência)`, { grupo: "Cristaloide em bolus" });
     add(naoSair, "noradrenalina", "infusao", `PAS-alvo não atingida após volume${f.tce ? " (no TCE a hipotensão não pode esperar)" : ""} — solução PRONTA e identificada antes de sair`, { grupo: "Vasopressor" });
     if (f.trauma) add(terMao, "hemacias", "trauma", "Se não responder a 1–2 bolus (choque hemorrágico) — levar se a unidade tiver", { grupo: "Sangue" });
     add(terMao, "adrenalina", "infusao", "Choque refratário à noradrenalina / bradicardia com hipoperfusão", { grupo: "Vasopressor 2" });
+    if (f.sepse) add(terMao, "hidrocortisona", "choque", "Choque séptico que continua precisando de noradrenalina", { grupo: "Corticoide" });
+  }
+  if (f.sepse) {
+    if (f.atbNome) add(terMao, f.ceftriaxonaDada ? "ceftriaxona" : "ceftriaxona", "sepse", `JÁ recebeu ${f.atbNome.toUpperCase()} na origem — anotar a HORA e não repetir no transporte (próxima dose no destino)${f.ceftriaxonaDada ? "" : "; ceftriaxona fica só como referência"}`, { grupo: "Antibiótico" });
+    else add(naoSair, "ceftriaxona", "sepse", "Sepse sem antibiótico registrado: dar na 1ª hora (opção empírica comunitária; ajustar ao foco/protocolo)", { grupo: "Antibiótico" });
   }
   /* via aérea */
   const va = vzpViaAerea(caso, grav, extra);
-  if (!f.iot && (sv.glasgow && sv.glasgow <= 12 || grav.choque || f.down || /INTUBAR|DISCUTIR/.test(va.decisao))) {
-    const lista = /INTUBAR/.test(va.decisao) || (sv.glasgow && sv.glasgow <= 12) ? naoSair : terMao;
+  if (!f.iot && (sv.glasgow && sv.glasgow <= 12 || grav.choque || grav.resp || f.down || /INTUBAR|DISCUTIR/.test(va.decisao))) {
+    const lista = /INTUBAR/.test(va.decisao) || (sv.glasgow && sv.glasgow <= 12) || (grav.resp && grav.resp.nivel >= 3) ? naoSair : terMao;
     add(lista, "cetamina", "sri", hipotenso ? "Indutor na SRI — choque: 1 mg/kg (não 2)" : "Indutor na SRI", { grupo: "Kit SRI" });
     add(lista, "rocuronio", "sri", "Bloqueador na SRI" + (/carbamazepina|fenitoina/.test(caso.medsTexto) ? " (carbamazepina: efeito mais curto)" : ""), { grupo: "Kit SRI" });
     add(terMao, "succinilcolina", "sri", "Alternativa ao rocurônio (sem contraindicação aparente — CONFERIR a lista)", { grupo: "Kit SRI" });
     add(terMao, "etomidato", "sri", "Alternativa à cetamina", { grupo: "Kit SRI" });
     if (!caso.adulto) add(terMao, "atropina", "bradicardia", "Bradicardia na laringoscopia (pediatria)", { grupo: "Kit SRI" });
     add(terMao, "fentanil", "sedacao", "Analgossedação contínua APÓS a IOT", { grupo: "Pós-IOT" });
-    add(terMao, "midazolam", "sedacao", "Sedação contínua APÓS a IOT (no choque, começar pela menor dose)", { grupo: "Pós-IOT" });
+    add(terMao, "midazolam", "sedacao", "Sedação contínua APÓS a IOT (no choque, começar pela menor dose)" + (f.cirrose ? " — CIRROSE: metade da dose, efeito prolongado" : ""), { grupo: "Pós-IOT" });
   } else if (f.iot) {
     add(naoSair, "fentanil", "sedacao", "Analgossedação contínua (intubado)", { grupo: "Sedação" });
     add(naoSair, "midazolam", "sedacao", "Sedação contínua (intubado)", { grupo: "Sedação" });
@@ -392,6 +450,7 @@ function vzpMedicacoes(caso, grav, extra = {}) {
     if (grav.choque) { add(naoUsar, "dipirona", "analgesia", "Dipirona", { contraindicacoesAtivas: ["Hipotensão: dipirona IV pode baixar ainda mais a PA."] }); add(naoUsar, "morfina", "analgesia", "Morfina", { contraindicacoesAtivas: ["Hipotensão: morfina libera histamina — preferir fentanil."] }); }
     else add(terMao, "dipirona", "analgesia", "Dor leve/moderada", { grupo: "Analgesia" });
   }
+  if (grav.choque && !(f.dor || f.trauma) && caso.sv.temp >= 37.8) add(naoUsar, "dipirona", "analgesia", "Dipirona", { contraindicacoesAtivas: ["Choque com febre: dipirona IV pode derrubar a PA — usar medidas físicas; antitérmico após estabilizar."] });
   /* antiemético */
   if (f.tce || f.vomito || f.trauma) add(naoSair, "ondansetrona", "vomito", "Vômito no TCE aumenta a PIC e o risco de aspiração" + (/risperidona|fluoxetina/.test(caso.medsTexto) ? " — QT: menor dose, lenta, com monitor; NÃO usar metoclopramida (extrapiramidal com risperidona) nem haloperidol" : ""), { grupo: "Antiemético" });
   /* agitação */
@@ -425,7 +484,7 @@ function vzpMonitorizacao(caso, grav, meds) {
     ["PA sistólica", `≥ ${ref.pasMin} mmHg (mínimo para ${ref.faixa})${pasAlvoTce ? `; ALVO no TCE ≥ ${pasAlvoTce} mmHg` : ""}`, "a cada 5 min (choque) / 15 min"],
     ["PA média", `≥ ${pamMin} mmHg`, "junto com a PA"],
     ["FC", `${ref.fc[0]}–${ref.fc[1]} bpm (normal para ${ref.faixa}); alarme > ${Math.round(ref.fc[1] * 1.3)} ou < ${ref.fc[0]}`, "contínua (monitor)"],
-    ["SpO₂", f.tce ? "94–98% (evitar hipóxia E hiperóxia)" : "≥ 94%", "contínua"],
+    ["SpO₂", f.dpoc ? "88–92% (enfisema/DPOC: evitar O₂ demais → retenção de CO₂)" : f.tce ? "94–98% (evitar hipóxia E hiperóxia)" : "≥ 94%", "contínua"],
     ["EtCO₂ (se intubado)", "35–40 mmHg; 30–35 SÓ se sinal de herniação e por pouco tempo", "contínua (capnografia)"],
     ["Glasgow + pupilas", `Basal: Glasgow ${caso.sv.glasgow ?? "?"}. Registrar tamanho e reação das pupilas`, `a cada ${intervaloNeuro} min${f.tce ? "; a cada 5 min se mudar" : ""}`],
     ["Glicemia", "80–180 mg/dL", "antes de sair e a cada 60 min"],
@@ -436,14 +495,17 @@ function vzpMonitorizacao(caso, grav, meds) {
   if (f.ferimento) metas.push(["Sangramento das suturas", "Curativo seco; marcar a borda da mancha com caneta", "a cada 15 min"]);
   if (f.fratura) metas.push([`Membro fraturado${f.fraturaMembro ? ` (${f.fraturaMembro.toUpperCase()})` : ""}`, "Pulso distal, cor, temperatura, dor desproporcional (síndrome compartimental); imobilizado", "a cada 30 min"]);
   const gatilhos = [];
-  gatilhos.push([`PAS < ${ref.pasMin} mmHg ou TEC > 2 s`, `Novo bolus: ${dose("sf09:bolus") || "cristaloide 20 mL/kg"}; se persistir → noradrenalina (${dose("noradrenalina:infusao") || "ver tabela"}); no trauma, pensar em sangue.`]);
+  gatilhos.push([`PAS < ${ref.pasMin} mmHg${caso.adulto ? " ou PAM < 65" : ""} ou TEC > 2 s`, `${dose("sf09:cauteloso") ? "Alíquota de volume (se sem crepitação nova): " + dose("sf09:cauteloso") : "Novo bolus: " + (dose("sf09:bolus") || "cristaloide 20 mL/kg")}; se persistir → noradrenalina (${dose("noradrenalina:infusao") || "ver tabela"})${f.trauma ? "; no trauma, pensar em sangue" : ""}.`]);
   if (f.tce) gatilhos.push(["Anisocoria, pupila fixa, queda do Glasgow ≥ 2, ou PA alta + FC baixa (Cushing)", `HERNIAÇÃO: cabeceira 30° (alinhada), ${dose("salina3:hic") || "salina 3%"}; IOT; EtCO₂ 30–35 por curto tempo; avisar o destino.`]);
   if (f.tce || f.epilepsia) gatilhos.push(["Convulsão ≥ 5 min", `${dose("midazolam:convulsao")}; repetir 1× em 5 min; depois ${dose("levetiracetam:convulsao") || "2ª linha"}; checar glicemia.`]);
-  gatilhos.push([`SpO₂ < ${f.tce ? 94 : 92}%`, "Checar via aérea (posição, aspirar), O₂ por máscara com reservatório 10–15 L/min, ventilar com bolsa se FR baixa; se intubado: DOPE (deslocamento, obstrução, pneumotórax, equipamento)."]);
-  gatilhos.push(["Vômito", `Lateralizar EM BLOCO (colar), aspirar; ${dose("ondansetrona:vomito")}.`]);
+  if (f.sepse && grav.choque) gatilhos.push([`PAM < 65 mmHg com noradrenalina subindo (> 0,25 mcg/kg/min)`, `Choque séptico refratário: ${dose("hidrocortisona:choque") || "hidrocortisona"} ; considerar adrenalina (${dose("adrenalina:infusao") || "ver tabela"}); checar glicemia e sangramento.`]);
+  if (f.dpoc) gatilhos.push(["Sonolência nova ou SpO₂ > 92% com O₂ alto", "Retenção de CO₂: baixar o O₂ para SpO₂ 88–92%; se rebaixar ou FR cair → ventilar com bolsa e intubar."]);
+  if (f.cirrose) gatilhos.push(["Vômito com sangue / melena / queda da PA", "Hemorragia digestiva (varizes): 2 acessos calibrosos, cabeceira elevada, proteger via aérea; avisar o destino (endoscopia, hemocomponentes)."]);
+  gatilhos.push([`SpO₂ < ${f.dpoc ? 88 : f.tce ? 94 : 92}%`, "Checar via aérea (posição, aspirar), O₂ por máscara com reservatório 10–15 L/min, ventilar com bolsa se FR baixa; se intubado: DOPE (deslocamento, obstrução, pneumotórax, equipamento)."]);
+  gatilhos.push(["Vômito", `${f.trauma ? "Lateralizar EM BLOCO (colar)" : "Lateralizar"}, aspirar${dose("ondansetrona:vomito") ? "; " + dose("ondansetrona:vomito") : "; antiemético conforme disponível (atenção ao QT)"}.`]);
   gatilhos.push(["Glicemia < 60 mg/dL", dose("glicose10:hipoglicemia")]);
   if (f.autismo || f.tce) gatilhos.push(["Agitação nova", `Procurar causa (hipóxia, dor, bexiga, glicemia, HIC); reduzir estímulos; se risco: ${dose("midazolam:agitacao")}.`]);
-  gatilhos.push(["FC acima do alarme sem dor/febre", "Pensar em sangramento oculto/hipovolemia: reavaliar PA, TEC, curativos, abdome, pelve."]);
+  gatilhos.push(["FC acima do alarme", f.trauma ? "Pensar em sangramento oculto/hipovolemia: reavaliar PA, TEC, curativos, abdome, pelve." : "Procurar causa: hipovolemia, sangramento, febre, dor, hipóxia, arritmia (monitor); reavaliar PA e perfusão."]);
   if (f.fratura) gatilhos.push(["Pulso distal ausente ou membro frio/pálido", "Realinhar com tração suave e reimobilizar; se não voltar, avisar o destino (urgência vascular/ortopédica)."]);
   return { metas, gatilhos, fonte: "PALS (AHA, 2020); Brain Trauma Foundation — Pediatric (2019) e Adulto (2016); ATLS 10ª ed. (2018)" };
 }
@@ -454,7 +516,15 @@ function vzpComplicacoes(caso, grav, meds) {
   const dose = id => { const d = [...meds.naoSair, ...meds.terMao].find(x => x.id === id); return d ? `${d.nome}: ${d.resumo}` : null; };
   const L = (titulo, prob, sinais, conduta) => out.push({ titulo, prob, sinais, conduta: conduta.filter(Boolean) });
   if (f.tce) L("Herniação cerebral / hipertensão intracraniana", (caso.sv.glasgow || 15) <= 12 ? 3 : 2, "Queda do Glasgow ≥ 2, anisocoria ou pupila fixa, postura em extensão, bradicardia + hipertensão + respiração irregular (Cushing), vômitos em jato", ["Cabeceira 30°, cabeça alinhada, colar sem apertar as jugulares", dose("salina3:hic"), "IOT (se ainda não) e EtCO₂ 30–35 por curto tempo", "Corrigir hipotensão e hipóxia (os dois matam o cérebro)", "Avisar o destino: neurocirurgia pronta"]);
-  if (grav.choque) L("Choque refratário", 3, "PAS abaixo do mínimo apesar de 40 mL/kg, TEC > 3 s, pulso fino, rebaixamento, lactato alto", [dose("sf09:bolus") && "Já fez 2 bolus? → sangue (" + (dose("hemacias:trauma") || "concentrado de hemácias 10 mL/kg") + ")", dose("noradrenalina:infusao"), dose("adrenalina:infusao") && "Sem resposta: " + dose("adrenalina:infusao"), "Procurar sangramento oculto: abdome, pelve (amarrar lençol no trocânter), tórax, fêmur", dose("acido_tranexamico:trauma") && "Se < 3 h: " + dose("acido_tranexamico:trauma")]);
+  if (grav.choque && !f.trauma) L("Choque refratário", 3, "PA baixa apesar de volume e noradrenalina, TEC > 3 s, pulso fino, rebaixamento, pele mosqueada", [
+    dose("noradrenalina:infusao") && "Subir a noradrenalina: " + dose("noradrenalina:infusao"), f.sepse && dose("hidrocortisona:choque"), dose("adrenalina:infusao") && "Sem resposta: " + dose("adrenalina:infusao"),
+    "Checar glicemia, sangramento (cirrose/plaquetopenia), pneumotórax (se ventilado) e tamponamento", "Avisar o destino: UTI pronta na chegada"]);
+  if (grav.resp || f.esforcoResp) L("Insuficiência respiratória / parada respiratória", grav.resp && grav.resp.nivel >= 3 ? 3 : 2, `Cansaço (respiração superficial, FR caindo), SpO₂ < ${f.dpoc ? 88 : 90}% com O₂, rebaixamento, cianose${f.dpoc ? ", sonolência por CO₂" : ""}`, [
+    "Cabeceira elevada, aspirar, O₂ titulado" + (f.dpoc ? " (alvo 88–92%)" : ""), "Ventilar com bolsa-válvula-máscara", dose("cetamina:sri") && "IOT: " + dose("cetamina:sri") + " + " + (dose("rocuronio:sri") || "bloqueador"),
+    f.dpoc ? "Ventilar devagar (FR 10–12, expiração longa); se PA cair após IOT, desconectar 30 s (auto-PEEP)" : "Após IOT: capnografia e sedação contínua"]);
+  if (f.cirrose) L("Hemorragia digestiva (varizes)", 2, "Hematêmese, melena, queda da PA, taquicardia", ["2 acessos calibrosos; volume em alíquotas", "Proteger via aérea (aspiração/IOT se hematêmese volumosa)", "Avisar o destino: endoscopia e hemocomponentes"]);
+  if (f.cirrose || f.sepse) L("Encefalopatia / hipoglicemia", f.cirrose ? 2 : 1, "Confusão, sonolência, agitação, flapping", ["Glicemia capilar", dose("glicose10:hipoglicemia") && "Se < 60 mg/dL: " + dose("glicose10:hipoglicemia"), "Proteger via aérea se Glasgow cair", "Evitar sedativos"]);
+  if (grav.choque && f.trauma) L("Choque refratário", 3, "PAS abaixo do mínimo apesar de 40 mL/kg, TEC > 3 s, pulso fino, rebaixamento, lactato alto", [dose("sf09:bolus") && "Já fez 2 bolus? → sangue (" + (dose("hemacias:trauma") || "concentrado de hemácias 10 mL/kg") + ")", dose("noradrenalina:infusao"), dose("adrenalina:infusao") && "Sem resposta: " + dose("adrenalina:infusao"), "Procurar sangramento oculto: abdome, pelve (amarrar lençol no trocânter), tórax, fêmur", dose("acido_tranexamico:trauma") && "Se < 3 h: " + dose("acido_tranexamico:trauma")]);
   if (f.tce || f.epilepsia || f.convulsao) L("Convulsão", f.epilepsia ? 3 : 2, "Movimentos tônico-clônicos, desvio do olhar, piora súbita do nível, dessaturação", ["Proteger, lateralizar em bloco, O₂, aspirar", dose("midazolam:convulsao"), dose("levetiracetam:convulsao") && "Persistiu 5 min após a 2ª dose de benzodiazepínico: " + dose("levetiracetam:convulsao"), "Glicemia capilar", "Pensar em HIC (piora do TCE) e hiponatremia (carbamazepina)"]);
   if (f.ferimento || f.trauma) L("Sangramento (suturas, oculto)", f.ferimento ? 2 : 1, "Curativo encharcando, FC subindo, PA caindo, palidez", ["Compressão direta firme; torniquete se sangramento arterial de membro", "Reforçar curativo, não retirar", dose("acido_tranexamico:trauma") && "Se < 3 h: " + dose("acido_tranexamico:trauma"), "Tratar como choque se PA cair"]);
   if ((caso.sv.glasgow && caso.sv.glasgow <= 12) || f.vomito) L("Broncoaspiração", (caso.sv.glasgow || 15) <= 10 ? 3 : 2, "Vômito com rebaixamento, tosse/engasgo, queda da SpO₂, roncos novos", ["Lateralizar em bloco, aspirar (sonda rígida)", dose("ondansetrona:vomito") && "Prevenir: " + dose("ondansetrona:vomito"), "Considerar IOT se não protege a via aérea", "Não dar nada por boca"]);
@@ -467,52 +537,65 @@ function vzpComplicacoes(caso, grav, meds) {
 /* ---------- resumo e SBAR ---------- */
 function vzpResumo(caso, grav) {
   const v = k => vzpValor(caso.campos, k);
+  const f = caso.flags, sv = caso.sv;
   const sexo = caso.sexo === "F" ? "Feminina" : caso.sexo === "M" ? "Masculino" : "Sexo não informado";
   const idade = caso.idadeAnos != null ? (caso.idadeAnos < 1 ? `${Math.round(caso.idadeAnos * 12)} meses` : `${Math.floor(caso.idadeAnos)} anos`) : "idade não informada";
-  const comorb = [caso.flags.down && "síndrome de Down", caso.flags.autismo && "autismo", caso.flags.obesidade && "obesidade", caso.flags.cardiopatia && "cardiopatia"].filter(Boolean);
-  const meds = vzpValor(caso.campos, "medicacoes");
-  const evBase = [caso.flags.altaEnergia && caso.flags.trauma ? "trauma de alta energia" : caso.flags.trauma ? "trauma" : null, /atropel/.test(caso.texto) && "(atropelamento)"].filter(Boolean).join(" ");
-  const evPartes = [caso.flags.tce && "TCE", caso.flags.ferimento && (/sutura/.test(caso.texto) ? "ferimento extenso suturado" : "ferimento"), caso.flags.fratura && `suspeita de fratura${caso.flags.fraturaMembro ? " em " + caso.flags.fraturaMembro.toUpperCase() : ""}`].filter(Boolean);
-  const ev = evBase + (evPartes.length ? (evBase ? " com " : "") + (evPartes.length > 1 ? evPartes.slice(0, -1).join(", ") + " e " + evPartes[evPartes.length - 1] : evPartes[0]) : "");
-  const sv = caso.sv;
-  const l1 = `${sexo}, ${idade}, ${vzpN(caso.pesos.real)} kg${comorb.length ? ` — ${comorb.join(", ")}` : ""}${meds ? `; em uso de ${String(meds).toLowerCase()}` : ""}.`;
-  const l2 = `${ev ? ev.charAt(0).toUpperCase() + ev.slice(1) : (v("cid") || "Quadro")}. PA ${sv.pas ?? "?"}x${sv.pad ?? "?"}, FC ${sv.fc ?? "?"}, FR ${sv.fr ?? "?"}, SpO₂ ${sv.spo2 ?? "?"}%${v("suporteO2") ? ` (${String(v("suporteO2")).toLowerCase()})` : ""}, Glasgow ${sv.glasgow ?? "?"}, T ${sv.temp != null ? vzpN(sv.temp) : "?"} °C.`;
-  const l3 = `${[grav.choque && grav.choque.grau, grav.tce && grav.tce.grau].filter(Boolean).join(" + ") || grav.rotulo}${caso.flags.semTC ? "; sem TC" : ""}. Destino: ${v("destino") || "não informado"}${v("especialidade") ? ` (${v("especialidade")})` : ""}.`;
+  const comorbCampo = v("comorbidades");
+  const comorb = comorbCampo ? String(comorbCampo).replace(/\s*\/\s*/g, ", ").toLowerCase().replace(/\bdown\b/g, "Down").replace(/\b(dpoc|hiv|avc|has|dm|drc|icc)\b/g, m => m.toUpperCase()) : [f.down && "síndrome de Down", f.autismo && "autismo", f.obesidade && "obesidade", f.cardiopatia && "cardiopatia"].filter(Boolean).join(", ");
+  const meds = v("medicacoes");
+  const evBase = [f.altaEnergia && f.trauma ? "trauma de alta energia" : f.trauma ? "trauma" : null, /atropel/.test(caso.texto) && "(atropelamento)"].filter(Boolean).join(" ");
+  const evPartes = [f.tce && "TCE", f.ferimento && (/sutura/.test(caso.texto) ? "ferimento extenso suturado" : "ferimento"), f.fratura && `suspeita de fratura${f.fraturaMembro ? " em " + f.fraturaMembro.toUpperCase() : ""}`].filter(Boolean);
+  let ev = evBase + (evPartes.length ? (evBase ? " com " : "") + (evPartes.length > 1 ? evPartes.slice(0, -1).join(", ") + " e " + evPartes[evPartes.length - 1] : evPartes[0]) : "");
+  if (!f.trauma) {
+    const c = [f.sepse && "sepse", f.esforcoResp && "insuficiência respiratória", f.ascite && "ascite/anasarca", f.rebaixadoTexto && "alteração de consciência", f.convulsao && "convulsão"].filter(Boolean);
+    ev = c.length ? c.join(", ") : "";
+  }
+  const svs = [sv.pas && `PA ${sv.pas}x${sv.pad ?? "?"}`, sv.fc && `FC ${sv.fc}`, sv.fr && `FR ${sv.fr}`, sv.spo2 && `SpO₂ ${sv.spo2}%${caso.campos.spo2Condicao && /ambiente|aa/i.test(caso.campos.spo2Condicao.valor) ? " AA" : v("suporteO2") ? ` (${String(v("suporteO2")).toLowerCase()})` : ""}`, sv.glasgow && `Glasgow ${sv.glasgow}`, sv.temp != null && `T ${vzpN(sv.temp)} °C`].filter(Boolean);
+  const descr = [!sv.pas && f.hipotensoTexto && "hipotenso", !sv.fc && f.taquiTexto && "taquicárdico"].filter(Boolean);
+  const l1 = `${sexo}, ${idade}${caso.pesos.real ? `, ${vzpN(caso.pesos.real)} kg` : ""}${comorb ? ` — ${comorb}` : ""}${meds ? `; em uso de ${String(meds).toLowerCase()}` : ""}.`;
+  const l2 = `${ev ? ev.charAt(0).toUpperCase() + ev.slice(1) + ". " : ""}${svs.length ? svs.join(", ") : "Sinais vitais não informados em números"}${descr.length ? ` (descrito: ${descr.join(", ")})` : ""}.`;
+  const l3 = `${[grav.choque && grav.choque.grau, grav.tce && grav.tce.grau, grav.resp && grav.resp.grau].filter(Boolean).join(" + ") || grav.rotulo}${f.semTC ? "; sem TC" : ""}.${v("destino") ? ` Destino: ${v("destino")}${v("especialidade") ? ` (${v("especialidade")})` : ""}.` : ""}`;
   return [l1, l2, l3];
 }
 
 function vzpSBAR(caso, grav, meds, extra = {}, registro = [], anonimo = true) {
   const v = k => vzpValor(caso.campos, k);
+  const f = caso.flags;
   const r = vzpResumo(caso, grav);
   const nome = !anonimo && v("nome") ? v("nome") : null;
-  const pend = [caso.flags.semTC && "TC de crânio", caso.flags.rxInstabilidade && "RX (não feito por instabilidade)" , /gasometria/.test(caso.texto) && /nao dispon/.test(vzpTxt(v("gasometria"))) && "gasometria", caso.flags.fratura && `RX do membro${caso.flags.fraturaMembro ? " " + caso.flags.fraturaMembro.toUpperCase() : ""}`, caso.flags.trauma && "coluna cervical (imagem)", "tipagem/Hb", caso.flags.down && "ecocardiograma/cardiopatia prévia?"].filter(Boolean);
+  const pend = [f.semTC && "TC de crânio", f.rxInstabilidade && "RX (não feito por instabilidade)", f.fratura && `RX do membro${f.fraturaMembro ? " " + f.fraturaMembro.toUpperCase() : ""}`, f.trauma && "coluna cervical (imagem)",
+    f.sepse && "hemoculturas e lactato", (f.sepse || grav.resp) && "gasometria", f.cirrose && "coagulograma, plaquetas e função renal", f.cirrose && f.ascite && f.sepse && "paracentese diagnóstica", (f.trauma || f.transfusoes) && "tipagem/Hb", f.down && "ecocardiograma/cardiopatia prévia?"].filter(Boolean);
+  const causa = grav.choque && grav.choque.causa ? (/séptico/i.test(grav.choque.causa) ? "Choque provavelmente séptico. " : "Choque provavelmente hemorrágico. ") : "";
   const curta = [
-    `S: ${nome ? nome + ", " : ""}${r[0].replace(/; em uso.*$/, ".")} ${grav.choque ? grav.choque.grau + "; " : ""}${grav.tce ? grav.tce.grau : ""}`.replace(/\s+/g, " ").trim(),
+    `S: ${nome ? nome + ", " : ""}${r[0].replace(/; em uso.*$/, ".")} ${[grav.choque && grav.choque.grau, grav.tce && grav.tce.grau, grav.resp && grav.resp.grau].filter(Boolean).join("; ")}`.replace(/\s+/g, " ").trim(),
     `B: ${r[1]}`,
-    `A: ${grav.rotulo}. ${(grav.choque || {}).causa ? "Choque provavelmente hemorrágico. " : ""}${caso.flags.down ? "Via aérea difícil prevista (Down) e colar obrigatório. " : ""}`.trim(),
-    `R: ${v("especialidade") || "avaliação especializada"} e UTI${caso.flags.semTC ? "; TC de crânio na chegada" : ""}.`
+    `A: ${grav.rotulo}. ${causa}${f.down ? "Via aérea difícil prevista (Down) e colar obrigatório. " : ""}${f.dpoc ? "Enfisema/DPOC: SpO₂-alvo 88–92%. " : ""}`.trim(),
+    `R: ${v("especialidade") ? v("especialidade") + " e " : ""}UTI${f.semTC ? "; TC de crânio na chegada" : ""}.`
   ].join("\n");
   const ultimo = registro.length ? registro[registro.length - 1] : null;
+  const alerg = v("alergiaMed") === "SIM" ? v("alergiaQual") || "SIM (não especificada)" : v("alergiaMed") === "NÃO" ? "nega" : null;
+  const svFicha = [caso.sv.pas && `PA ${caso.sv.pas}x${caso.sv.pad ?? "?"}`, caso.sv.fc && `FC ${caso.sv.fc}`, caso.sv.fr && `FR ${caso.sv.fr}`, caso.sv.spo2 && `SpO₂ ${caso.sv.spo2}%`, caso.sv.glasgow && `Glasgow ${caso.sv.glasgow}`, caso.sv.temp != null && `T ${vzpN(caso.sv.temp)} °C`].filter(Boolean).join(", ");
   const completa = [
     `PASSAGEM DE CASO — VAGA ZERO${v("ficha") ? ` · Ficha ${v("ficha")}` : ""}`,
-    `Origem: ${v("unidadeSolicitante") || "não informada"} · Destino: ${v("destino") || "não informado"}${v("especialidade") ? ` · ${v("especialidade")}` : ""}`,
+    v("unidadeSolicitante") || v("destino") ? `Origem: ${v("unidadeSolicitante") || "—"} · Destino: ${v("destino") || "—"}${v("especialidade") ? ` · ${v("especialidade")}` : ""}` : "",
     nome ? `Paciente: ${nome}` : "Paciente: (nome omitido — anonimizado)",
     "", "SITUAÇÃO", ...r,
-    "", "HISTÓRIA", String(v("historico") || v("resumo") || "não informada"),
-    `Comorbidades: ${[v("comorbidades"), v("outrasComorbidades")].filter(Boolean).join("; ") || "não informadas"}`,
-    `Medicações contínuas: ${v("medicacoes") || "não informadas"} · Alergias: ${v("alergiaMed") === "SIM" ? v("alergiaQual") || "SIM (não especificada)" : v("alergiaMed") === "NÃO" ? "nega" : "não informado"}`,
-    `Exame físico: ${v("exameFisico") || "não informado"}`,
-    "", "FEITO NA ORIGEM", String(v("conduta") || "não informado"),
-    extra.feitoAntes ? `Complemento: ${extra.feitoAntes}` : "",
+    "", "HISTÓRIA CLÍNICA", String(v("historico") || v("resumo") || "não informada"),
+    v("comorbidades") ? `Comorbidades: ${v("comorbidades")}` : "",
+    v("medicacoes") ? `Medicações em uso: ${v("medicacoes")}` : "",
+    alerg ? `Alergias: ${alerg}` : "",
+    v("exameFisico") && !String(v("historico") || "").includes(String(v("exameFisico")).slice(0, 40)) ? `Exame físico: ${v("exameFisico")}` : "",
+    v("conduta") && !String(v("historico") || "").includes(String(v("conduta")).slice(0, 40)) ? `Feito na origem: ${v("conduta")}` : "",
+    extra.feitoAntes ? `Feito antes da saída: ${extra.feitoAntes}` : "",
     "", "NO TRANSPORTE",
     registro.length ? registro.map(x => `${x.hora} — ${[x.pa && "PA " + x.pa, x.fc && "FC " + x.fc, x.spo2 && "SpO₂ " + x.spo2 + "%", x.glasgow && "Glasgow " + x.glasgow, x.pupilas && "pupilas " + x.pupilas, x.glicemia && "glicemia " + x.glicemia, x.obs].filter(Boolean).join(", ")}`).join("\n") : "(sem registros de transporte)",
     "", "SINAIS VITAIS",
-    `Na saída (ficha): PA ${caso.sv.pas ?? "?"}x${caso.sv.pad ?? "?"}, FC ${caso.sv.fc ?? "?"}, FR ${caso.sv.fr ?? "?"}, SpO₂ ${caso.sv.spo2 ?? "?"}%, Glasgow ${caso.sv.glasgow ?? "?"}`,
-    `Na chegada: ${ultimo ? `${ultimo.hora} — PA ${ultimo.pa || "?"}, FC ${ultimo.fc || "?"}, SpO₂ ${ultimo.spo2 || "?"}%, Glasgow ${ultimo.glasgow || "?"}` : "(registrar)"}`,
-    "", `DISPOSITIVOS: ${extra.dispositivos || [caso.flags.o2 && (v("suporteO2") || "O₂"), caso.flags.trauma && "colar cervical", caso.flags.iot && "tubo traqueal"].filter(Boolean).join(", ") || "(registrar acessos, sondas, colar, tala)"}`,
-    `PENDÊNCIAS: ${pend.join(", ")}`,
+    `Na saída (ficha): ${svFicha || "não informados em números"}`,
+    `Na chegada: ${ultimo ? `${ultimo.hora} — ${[ultimo.pa && "PA " + ultimo.pa, ultimo.fc && "FC " + ultimo.fc, ultimo.spo2 && "SpO₂ " + ultimo.spo2 + "%", ultimo.glasgow && "Glasgow " + ultimo.glasgow].filter(Boolean).join(", ")}` : "(registrar)"}`,
+    "", `DISPOSITIVOS: ${extra.dispositivos || [f.o2 && (v("suporteO2") || "O₂"), f.trauma && "colar cervical", f.iot && "tubo traqueal"].filter(Boolean).join(", ") || "(registrar acessos, sondas, colar, tala)"}`,
+    pend.length ? `PENDÊNCIAS: ${pend.join(", ")}` : "",
     v("medicoTransporte") ? `Médico do transporte: ${v("medicoTransporte")}` : ""
-  ].filter(x => x !== "").join("\n");
+  ].filter((x, i, a) => x !== "" || (a[i - 1] !== "" && a[i + 1] !== undefined)).join("\n").replace(/\n{3,}/g, "\n\n");
   return { curta, completa };
 }
 

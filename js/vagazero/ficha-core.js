@@ -192,10 +192,14 @@ function vzcExtrair(textoBruto) {
   busca(/\b(\d{1,3})[.,](\d{3})\s*kg\b/, (m, tr) => addSV("peso", +`${m[1]}.${m[2]}`, "provavel", tr));
   busca(/\bpeso\s*:?\s*(\d{1,3}(?:[.,]\d{1,3})?)\s*kg\b/, (m, tr) => addSV("peso", +m[1].replace(",", "."), "provavel", tr));
   busca(/\bglasgow\s*(?:de|:|=)?\s*(1[0-5]|[3-9])\b/, (m, tr) => addSV("glasgow", +m[1], "provavel", tr));
+  busca(/\b(?:spo2|sat(?:uracao)?(?:\s*o2)?|so2)\s*:?\s*(?:de\s*)?(\d{2,3})\s*%\s*(aa\b|ar ambiente)?/, (m, tr) => { if (m[2] || !/mascara|cateter|venturi|l\/min|o2 /.test(tn.substr(m.index + m[0].length, 25))) { addSV("spo2", +m[1], "provavel", tr); if (m[2]) sv.spo2Aa = true; } });
+  busca(/\b(?:t|tax|temp(?:eratura)?)\s*:?\s*(3\d|4[0-3])[.,](\d)\s*(?:[º°o]\s*c)?\b/, (m, tr) => addSV("temp", +`${m[1]}.${m[2]}`, "provavel", tr));
   busca(/\b(?:pa|pressao arterial)\s*:?\s*(\d{2,3})\s*[x×/]\s*(\d{2,3})\b/, (m, tr) => { addSV("pas", +m[1], "provavel", tr); addSV("pad", +m[2], "provavel", tr); });
   busca(/\bfc\s*:?\s*(\d{2,3})\b/, (m, tr) => addSV("fc", +m[1], "provavel", tr));
   busca(/\bfr\s*:?\s*(\d{1,2})\b/, (m, tr) => addSV("fr", +m[1], "provavel", tr));
+  const spo2Aa = sv.spo2Aa; delete sv.spo2Aa;
   for (const [k, v] of Object.entries(sv)) set(k, v.valor, v.conf, v.trecho, v.alt ? { alternativas: v.alt } : {});
+  if (spo2Aa) set("spo2Condicao", "ar ambiente (AA)", "certo", "SpO₂ …% AA");
   /* SpO2 do exame físico com suporte: "SAT 97% EM MASCARA 7L/MIN" (diferente da SpO2 da tabela "AA") */
   busca(/\bsat(?:uracao)?(?:\s*o2)?\s*:?\s*(\d{2,3})\s*%\s*(?:em\s+)?(mascara[^,.\n]{0,30}?|cateter[^,.\n]{0,25}?|ar ambiente|aa\b|venturi[^,.\n]{0,20}?)?\s*(\d{1,2}\s*l\s*\/?\s*min)?/, (m, tr) => set("spo2ExameFisico", `${m[1]}%${m[2] ? " em " + m[2].trim() : ""}${m[3] ? " " + m[3].replace(/\s+/g, "") : ""}`, "certo", tr));
   if (/sat\.?\s*o2\s*aa/.test(tn)) set("spo2Condicao", "ar ambiente (AA), segundo a tabela", "provavel", "SAT.O2 AA");
@@ -217,8 +221,9 @@ function vzcExtrair(textoBruto) {
     if ((v.match(/[A-Za-zÀ-ú]/g) || []).length < 4) delete F[k]; else F[k].valor = v;
   }
   if (F.sexo) { const v = vzcNorm(F.sexo.valor); if (/^f|femin/.test(v)) F.sexo.valor = "F"; else if (/^m|mascul/.test(v)) F.sexo.valor = "M"; else delete F.sexo; }
+  if (!F.idade) busca(/\b(\d{1,3})\s*anos?\s*(?:de idade)?\b(?!\s*(?:atras|antes))/, (m, tr) => { if (+m[1] <= 110 && !/\b(ha|a|por|durante|de)\s*$/.test(tn.slice(Math.max(0, m.index - 8), m.index))) set("idade", `${m[1]} anos`, "provavel", tr); });
   if (!F.sexo) busca(/\bsexo\s*:?\s*(feminino|masculino)\b/, (m, tr) => set("sexo", m[1] === "feminino" ? "F" : "M", "certo", tr));
-  if (!F.sexo) { const f = /\b(portadora|paciente do sexo feminino|gestante|puerpera|menina|ela )\b/.test(tn), mm = /\b(portador|paciente do sexo masculino|menino)\b/.test(tn); if (f !== mm) set("sexo", f ? "F" : "M", "provavel", f ? "texto no feminino (ex.: \"portadora\")" : "texto no masculino (ex.: \"portador\")"); }
+  if (!F.sexo) { const f = /\b(portadora|paciente do sexo feminino|gestante|puerpera|menina|ela |idosa|gravida|utero|ovario|mama)\b/.test(tn), mm = /\b(portador|paciente do sexo masculino|menino|idoso|prostata|prostatico|testicul)\b/.test(tn); if (f !== mm) set("sexo", f ? "F" : "M", "provavel", "texto: termos " + (f ? "femininos (ex.: portadora, útero, mama)" : "masculinos (ex.: portador, próstata)")); }
   for (const k of ["crmSolicitante", "crmRegulador"]) if (F[k]) { const m = String(F[k].valor).match(/\d{3,7}/); if (m) F[k].valor = m[0]; else delete F[k]; }
 
   /* 4) Perguntas sim/não. */
@@ -344,6 +349,54 @@ function vzcExtrair(textoBruto) {
   return { campos: F, linhas: linhas.length, texto: tudo };
 }
 
+/* Só o essencial para o plano: nome, idade, sexo, sinais vitais, peso, medicações em uso, comorbidades e
+   história clínica (um texto só). Medicações e comorbidades que só aparecem dentro da história são puxadas de lá. */
+const VZC_COMORB = [[/\benfisema\b/, "enfisema pulmonar"], [/\bdpoc\b|doenca pulmonar obstrutiva/, "DPOC"], [/\basma\b/, "asma"], [/\bcirrose\b|hepatopat/, "cirrose hepática"],
+  [/\b(ca|cancer|neoplasia|carcinoma|tumor)\b[^/.,;]{0,30}/, null], [/metasta/, "metástase"], [/\bhas\b|hipertens(ao|o) arterial|hipertens[ao]\b/, "hipertensão arterial"], [/\bdm\b|diabet/, "diabetes"],
+  [/insuficiencia cardiaca|\bicc\b|\bic\b/, "insuficiência cardíaca"], [/\bdrc\b|insuficiencia renal|doenca renal cronica|dialise|hemodialise/, "doença renal crônica"], [/\bavc\b|\bave\b|acidente vascular/, "AVC prévio"],
+  [/epilep/, "epilepsia"], [/obesi/, "obesidade"], [/sindrome de dow|\bdown\b|trissomia/, "síndrome de Down"], [/autis/, "autismo"], [/cardiopat/, "cardiopatia"], [/\bhiv\b|aids/, "HIV"],
+  [/fibrilacao atrial|\bfa\b/, "fibrilação atrial"], [/coronariopat|\biam\b previo|infarto previo/, "doença coronariana"], [/demencia|alzheimer/, "demência"], [/etilis/, "etilismo"], [/tabagis/, "tabagismo"], [/gestante|gravidez|gestacao/, "gestação"]];
+function vzcEssenciais(F, textoBruto = "") {
+  const E = {};
+  const pega = (k, nk = k) => { if (F[k]) E[nk] = { ...F[k] }; };
+  ["nome", "nascimento", "data", "dataImpressao", "mensagens", "idade", "sexo", "peso", "pas", "pad", "fc", "fr", "glasgow", "spo2", "spo2Condicao", "temp", "alergiaMed", "alergiaQual"].forEach(k => pega(k));
+  /* história clínica = histórico (ou resumo) + exame físico + conduta, sem repetir */
+  const partes = [];
+  const add = (txt, rot) => { if (!txt) return; const n = vzcNorm(txt).replace(/[^a-z0-9]/g, ""); if (partes.some(p => vzcNorm(p).replace(/[^a-z0-9]/g, "").includes(n.slice(0, 80)))) return; partes.push(rot ? `${rot}: ${txt}` : txt); };
+  const h = F.historico && F.historico.valor, r = F.resumo && F.resumo.valor;
+  add(h && r ? (String(r).length > String(h).length ? r : h) : h || r);
+  add(F.exameFisico && F.exameFisico.valor, "Exame físico");
+  add(F.examesComplementares && F.examesComplementares.valor, "Exames");
+  add(F.conduta && F.conduta.valor, "Conduta");
+  if (!partes.length && String(textoBruto).trim()) {
+    /* sem seções reconhecidas (texto colado solto): o texto todo é a história, sem as linhas de rótulos */
+    const livre = String(textoBruto).split("\n").map(l => l.trim()).filter(l => l && !/^(nome|data de nascimento|idade|sexo|peso|p\.?a\.?|fc|fr|glasgow|sat|temperatura)\b/i.test(l) && (l.match(/[A-Za-zÀ-ú]{3,}/g) || []).length >= 3).join(" ");
+    if (livre) { const c = vzcCorrigir(livre); partes.push(c.texto); }
+  }
+  if (partes.length) E.historico = { valor: partes.join(" / "), conf: "certo", trecho: "Histórico / resumo / exame físico / conduta da ficha" };
+  const hist = vzcNorm(partes.join(" "));
+  /* medicações em uso */
+  if (F.medicacoes) E.medicacoes = { ...F.medicacoes };
+  else {
+    const m = hist.match(/\b(?:muc|medicac(?:ao|oes) (?:de )?uso continuo|uso continuo|em uso de|faz uso de|usa)\s*:?\s*([^/\n]{3,120}?)(?=\s*\/|\s*\n|\.\s|$)/);
+    if (m && !/^nega|^nenhum|^sem\b/.test(m[1].trim())) { const c = vzcCorrigir(m[1].trim()); E.medicacoes = { valor: c.texto, conf: "provavel", trecho: `da história: "${m[0].trim().slice(0, 100)}"` }; }
+  }
+  /* comorbidades */
+  const comorb = [F.comorbidades && F.comorbidades.valor, F.outrasComorbidades && F.outrasComorbidades.valor].filter(Boolean).join(", ");
+  const achadas = [];
+  const ORGAO = { prostata: "próstata", pulmao: "pulmão", figado: "fígado", utero: "útero", estomago: "estômago", pancreas: "pâncreas", colon: "cólon", mama: "mama", reto: "reto", bexiga: "bexiga", rim: "rim", ovario: "ovário", esofago: "esôfago", tireoide: "tireoide", cerebro: "cérebro", pele: "pele", colo: "colo do útero" };
+  for (const [re, nome] of VZC_COMORB) {
+    const m = hist.match(re); if (!m) continue;
+    if (nome === "metástase") { const mm = hist.match(/metasta\w*\s*(?:para|em|na|no|de)?\s*(?:a\s+|o\s+)?([a-z]+(?:\s+(?:lombar|toracica|cervical|hepatica|ossea|pulmonar|cerebral))?)/); achadas.push(mm && mm[1] && !/^(com|e|sem)$/.test(mm[1]) ? `metástase em ${mm[1]}` : "metástase"); continue; }
+    if (nome) { achadas.push(nome); continue; }
+    const mc = hist.match(/\b(?:ca|cancer|neoplasia|carcinoma|tumor)\s*(?:maligno\s*)?(?:de|da|do)?\s*([a-z]+)/);
+    achadas.push(mc && ORGAO[mc[1]] ? `câncer de ${ORGAO[mc[1]]}` : "câncer");
+  }
+  if (comorb) E.comorbidades = { valor: comorb, conf: "certo", trecho: "campos Comorbidades da ficha" };
+  else if (achadas.length) E.comorbidades = { valor: [...new Set(achadas)].join(", "), conf: "provavel", trecho: "termos encontrados na história clínica" };
+  return E;
+}
+
 /* Idade a partir do nascimento, na data da ficha. */
 function vzcIdade(nascimento, dataRef) {
   const p = s => { const m = String(s || "").match(/(\d{2})\/(\d{2})\/(\d{4})/); return m ? new Date(+m[3], +m[2] - 1, +m[1]) : null; };
@@ -355,4 +408,4 @@ function vzcIdade(nascimento, dataRef) {
   return { anos: a, meses: m, dias: d, decimal: a + m / 12 + d / 365.25, texto: `${a} anos ${m} meses ${d} dias` };
 }
 
-if (typeof module !== "undefined") module.exports = { vzcExtrair, vzcIdade, vzcCorrigir, vzcAbreviacoes, vzcLev, vzcNorm };
+if (typeof module !== "undefined") module.exports = { vzcExtrair, vzcEssenciais, vzcIdade, vzcCorrigir, vzcAbreviacoes, vzcLev, vzcNorm };
