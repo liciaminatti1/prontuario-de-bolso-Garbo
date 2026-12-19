@@ -40,6 +40,7 @@ registrarFicha({
     "Oftalmologia eletiva: calázio > 1 mês sem resposta, grande ou que altera a visão, recorrência no mesmo local (biópsia)",
     "PS/oftalmologia no mesmo dia: suspeita de celulite orbitária"
   ],
+  relacionadas: ["blefarite", "dacriocistite", "celulite-periorbitaria"],
   fontes: [
     "American Academy of Ophthalmology — Hordeolum and Chalazion (EyeWiki / Preferred Practice Pattern Blepharitis 2023)",
     "Ministério da Saúde — Cadernos de Atenção Básica nº 28: Acolhimento à demanda espontânea, vol. II (2013)"

@@ -130,6 +130,7 @@ registrarFicha({
     "Oftalmologia no mesmo dia (PS oftalmológico): qualquer sinal de alarme, lente de contato com dor ou opacidade, conjuntivite hiperaguda, recém-nascido, herpes ocular, trauma ou químico (irrigar com SF 0,9% abundante antes de encaminhar)",
     "Oftalmologia eletiva: conjuntivite que dura > 3–4 semanas, alérgica grave ou recorrente (ceratoconjuntivite vernal), dúvida diagnóstica"
   ],
+  relacionadas: ["ceratite", "uveite-anterior", "glaucoma-agudo", "blefarite", "hemorragia-subconjuntival", "dacriocistite", "corpo-estranho-ocular"],
   fontes: [
     "American Academy of Ophthalmology — Conjunctivitis Preferred Practice Pattern (aprovado 2023, publicado em Ophthalmology, 2024)",
     "CDC — Sexually Transmitted Infections Treatment Guidelines (2021): conjuntivite gonocócica e oftalmia neonatal",

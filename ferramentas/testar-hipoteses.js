@@ -33,7 +33,12 @@ const CASOS = [
   ["Pré-eclâmpsia", { texto: "Gestante 34 semanas, dor de cabeça e visão turva.", sexo: "F", gestante: "sim", sv: { pas: "168", pad: "112" } }, { verm: ["hipertensao-gestacao"], top: ["hipertensao-gestacao"] }, []],
   ["Lactente febril", { texto: "Lactente 6 semanas, febre e irritabilidade, mamando pouco.", idade: "", idadeUnidade: "anos" }, { verm: ["febre-lactente"] }, []],
   ["Torção testicular", { texto: "Adolescente 14 anos, dor testicular súbita com vômitos." }, { verm: ["escroto-agudo"], top: ["escroto-agudo"] }, ["torcao-anexial"]],
-  ["TVP", { texto: "Mulher 55 anos, perna inchada há 3 dias, dor na panturrilha, após cirurgia." }, { top: ["tvp"] }, []]
+  ["TVP", { texto: "Mulher 55 anos, perna inchada há 3 dias, dor na panturrilha, após cirurgia." }, { top: ["tvp"] }, []],
+  ["Dacriocistite", { texto: "Mulher 62 anos, inchaço vermelho e doloroso no canto interno do olho direito, lacrimejamento e secreção purulenta saindo ao comprimir." }, { top: ["dacriocistite"] }, []],
+  ["Glaucoma agudo", { texto: "Mulher 68 anos, dor ocular intensa súbita, olho vermelho, visão turva com halos, pupila em média midríase, vômitos." }, { top: ["glaucoma-agudo"] }, []],
+  ["Celulite orbitária", { texto: "Criança 6 anos, pálpebra inchada e vermelha, febre, dor ao mexer o olho e olho saltado (proptose), sinusite recente." }, { top: ["celulite-periorbitaria"] }, []],
+  ["Corpo estranho ocular", { texto: "Homem 35 anos, cisco no olho após esmerilhadeira, sensação de areia, lacrimejamento." }, { top: ["corpo-estranho-ocular", "trauma-ocular"] }, []],
+  ["Perda visual súbita", { texto: "Homem 72 anos, perda visual súbita indolor no olho esquerdo há 2 horas, hipertenso, fibrilação atrial." }, { top: ["perda-visual-subita"] }, []]
 ];
 
 let falhas = 0;
