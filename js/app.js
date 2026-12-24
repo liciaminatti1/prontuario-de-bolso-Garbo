@@ -60,6 +60,7 @@ const ICONES = {
   lampada: '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.8.8 1 1.5 1 2.5h6c0-1 .2-1.7 1-2.5A6 6 0 0 0 12 3z"/>',
   bisturi: '<path d="M3 21 14 10l3 3L8 21z"/><path d="m14 10 5.5-5.5a2.1 2.1 0 0 1 3 3L17 13"/>',
   receita: '<path d="M7 3h10a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M9 8h2.5a2 2 0 0 1 0 4H9V8zm0 4v4M11 12l3.5 4M15 12l-2 2.5"/>',
+  seringa: '<path d="m18 2 4 4"/><path d="m17 7 3-3"/><path d="M19 9 8.7 19.3a1 1 0 0 1-1.4 0l-2.6-2.6a1 1 0 0 1 0-1.4L15 5"/><path d="m9 11 4 4"/><path d="m5 19-3 3"/><path d="m14 4 6 6"/>',
   tubo: '<path d="M9 3h6M10 3v6.5L5.2 18A2 2 0 0 0 7 21h10a2 2 0 0 0 1.8-3L14 9.5V3"/><path d="M7.5 14h9"/>',
   usuario: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>'
 };
@@ -130,6 +131,7 @@ function desenharMenu() {
       ${item("exames", "tubo", "Exames")}
       ${item("receituario", "receita", "Receituário e pedidos")}
       ${item("vagazero", "ambulancia", "Vaga Zero")}
+      ${item("injetaveis", "seringa", "Terapia de injetáveis")}
       ${item("favoritos", "estrela", "Favoritos")}
       ${item("historico", "relogio", "Histórico")}
       ${item("medicamentos", "pilula", "Medicamentos")}
@@ -294,6 +296,7 @@ function telaInicio() {
         <a class="mod-card c10" href="#receituario"><span class="mod-ic">${ic("receita")}</span><b>Receituário e pedidos</b><span>Receita simples, controle especial, azul, amarela, digital e exames no seu timbrado (PDF)</span></a>
         <a class="mod-card c11" href="#prenatal"><span class="mod-ic">${ic("bebe")}</span><b>Pré-natal</b><span>IG e DPP, exames por trimestre, estratificação de risco (MS 2022), condutas e busca no material</span></a>
         <a class="mod-card c9" href="#exames"><span class="mod-ic">${ic("tubo")}</span><b>Exames</b><span>Referências, interpretação de resultados e laudos (foto/PDF), indicação e solicitação</span></a>
+        <a class="mod-card c12" href="#injetaveis"><span class="mod-ic">${ic("seringa")}</span><b>Terapia de injetáveis</b><span>Ativos manipulados EV/IM/SC/ID: vias, evidência, cuidados e protocolo para o receituário</span></a>
         <a class="mod-card c7" href="#vagazero"><span class="mod-ic">${ic("ambulancia")}</span><b>Vaga Zero</b><span>Anexe a ficha da regulação: plano de transporte com doses, monitorização e SBAR</span></a>
         <a class="mod-card c6" href="#fichas" data-esp-card="procedimentos"><span class="mod-ic">${ic("bisturi")}</span><b>Procedimentos</b><span>Passo a passo, materiais e checagens</span></a>
       </div>
@@ -649,6 +652,7 @@ function rota() {
   if (h === "hipoteses") { telaHipoteses(); return; }
   if (h === "exames") { telaExames(); return; }
   if (h === "prenatal" || h.startsWith("prenatal~")) { telaPrenatal(); return; }
+  if (h === "injetaveis") { telaInjetaveis(); return; }
   if (h.startsWith("pac-")) { telaPaciente(h.slice(4)); return; }
   const f = fichaPorId(h);
   if (f) { Historico.registrar(f.id); telaFicha(f); return; }
